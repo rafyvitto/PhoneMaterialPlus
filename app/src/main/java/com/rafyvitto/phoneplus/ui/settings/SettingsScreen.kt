@@ -1,0 +1,424 @@
+package com.rafyvitto.phoneplus.ui.settings
+
+import android.os.Build
+import android.provider.Settings
+import android.telecom.TelecomManager
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.Message
+import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.outlined.Circle
+import androidx.compose.material.icons.outlined.CropSquare
+import androidx.compose.material.icons.filled.Accessibility
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Dialpad
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.PhotoFilter
+import androidx.compose.material.icons.filled.SimCard
+import androidx.compose.material.icons.filled.SortByAlpha
+import androidx.compose.material.icons.filled.Vibration
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Wallpaper
+import androidx.compose.material.icons.filled.BrightnessAuto
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.rafyvitto.phoneplus.telecom.IncomingCallPolicy
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rafyvitto.phoneplus.ui.DialerViewModel
+import com.rafyvitto.phoneplus.ui.Route
+import com.rafyvitto.phoneplus.ui.components.PageScaffold
+import com.rafyvitto.phoneplus.ui.components.PhoneIntents
+import com.rafyvitto.phoneplus.ui.components.SectionHeader
+import com.rafyvitto.phoneplus.ui.theme.AccentColorOption
+import com.rafyvitto.phoneplus.ui.theme.ColorStyleOption
+import com.rafyvitto.phoneplus.ui.theme.DarkThemeOption
+import com.rafyvitto.phoneplus.ui.theme.DesignSystem
+import com.rafyvitto.phoneplus.ui.theme.ExpressiveButtonGroupItem
+import com.rafyvitto.phoneplus.ui.theme.ExpressiveConnectedButtonGroup
+import com.rafyvitto.phoneplus.ui.theme.ExpressiveSegmentedColumn
+import com.rafyvitto.phoneplus.ui.theme.ExpressiveSegmentedRow
+import com.rafyvitto.phoneplus.ui.theme.ExpressiveSwitch
+import com.rafyvitto.phoneplus.ui.theme.M3ExpressiveMotion
+import com.rafyvitto.phoneplus.ui.theme.M3ExpressivePolygons
+import com.rafyvitto.phoneplus.ui.theme.generateStyledColorScheme
+
+@Composable
+fun SettingsScreen(vm: DialerViewModel, onBack: () -> Unit, onRequestDefaultDialer: () -> Unit) {
+    val context = LocalContext.current
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val isDefault by vm.isDefaultDialer.collectAsStateWithLifecycle()
+    val blocked by vm.blocked.collectAsStateWithLifecycle()
+    val theme = settings.theme
+    val appName = androidx.compose.ui.res.stringResource(com.rafyvitto.phoneplus.R.string.app_name)
+
+    PageScaffold(title = "Settings", onBack = onBack) { padding ->
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(padding)
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 32.dp),
+        ) {
+            // ---- Default app -----------------------------------------------------------------
+            ExpressiveSegmentedRow(
+                index = 0,
+                count = 1,
+                selected = isDefault,
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+                onClick = if (isDefault) null else onRequestDefaultDialer,
+            ) {
+                SettingIcon(Icons.Filled.Phone, highlighted = true)
+                SettingText(
+                    title = if (isDefault) "$appName is your default phone app" else "Set as default phone app",
+                    summary = if (isDefault) "Handling calls, caller info and blocking" else "Required to make and answer calls",
+                    modifier = Modifier.weight(1f),
+                )
+                if (isDefault) Icon(Icons.Filled.Check, contentDescription = null)
+            }
+
+            // ---- Full-screen incoming calls on the home screen (needs Usage access) ----------
+            var usageAccess by remember { mutableStateOf(IncomingCallPolicy.hasUsageAccess(context)) }
+            androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+                usageAccess = IncomingCallPolicy.hasUsageAccess(context)
+                onPauseOrDispose { }
+            }
+            Spacer(Modifier.height(2.dp))
+            ExpressiveSegmentedRow(
+                index = 0,
+                count = 1,
+                selected = usageAccess,
+                onClick = {
+                    runCatching { context.startActivity(IncomingCallPolicy.usageAccessIntent(context)) }
+                        .recoverCatching { context.startActivity(IncomingCallPolicy.usageAccessFallbackIntent()) }
+                },
+            ) {
+                SettingIcon(Icons.Filled.Fullscreen, highlighted = !usageAccess)
+                SettingText(
+                    title = "Full-screen calls on the home screen",
+                    summary = if (usageAccess) {
+                        "On: full screen on the home screen, pop-up inside apps"
+                    } else {
+                        "Allow \"Usage access\" so $appName can tell when you're on the home screen. Until then, unlocked calls use the pop-up"
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                if (usageAccess) Icon(Icons.Filled.Check, contentDescription = null)
+            }
+
+            // ---- Appearance ------------------------------------------------------------------
+            SectionHeader("Appearance")
+            ExpressiveConnectedButtonGroup(
+                items = listOf(
+                    ExpressiveButtonGroupItem(DarkThemeOption.SYSTEM, "System", Icons.Filled.BrightnessAuto),
+                    ExpressiveButtonGroupItem(DarkThemeOption.LIGHT, "Light", Icons.Filled.LightMode),
+                    ExpressiveButtonGroupItem(DarkThemeOption.DARK, "Dark", Icons.Filled.DarkMode),
+                ),
+                selectedValue = theme.darkTheme,
+                onSelect = vm::setDarkTheme,
+                height = 48.dp,
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "Design system",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
+            )
+            ExpressiveSegmentedColumn {
+                DesignSystem.entries.forEachIndexed { i, system ->
+                    ExpressiveSegmentedRow(
+                        index = i,
+                        count = DesignSystem.entries.size,
+                        selected = theme.designSystem == system,
+                        onClick = { vm.setDesignSystem(system) },
+                    ) {
+                        SettingIcon(
+                            when (system) {
+                                DesignSystem.EXPRESSIVE -> Icons.Filled.Palette
+                                DesignSystem.FROSTED -> Icons.Filled.AcUnit
+                                DesignSystem.LIQUID -> Icons.Filled.WaterDrop
+                            },
+                            highlighted = theme.designSystem == system,
+                        )
+                        SettingText(system.label, system.description, Modifier.weight(1f))
+                        if (theme.designSystem == system) Icon(Icons.Filled.Check, contentDescription = "Selected")
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "Search & navigation bar shape",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
+            )
+            ExpressiveConnectedButtonGroup(
+                items = listOf(
+                    ExpressiveButtonGroupItem(false, "Rounded", Icons.Outlined.Circle),
+                    ExpressiveButtonGroupItem(true, "Squared", Icons.Outlined.CropSquare),
+                ),
+                selectedValue = settings.squareBars,
+                onSelect = vm::setSquareBars,
+                height = 48.dp,
+            )
+            Text(
+                if (theme.designSystem.isGlass) {
+                    "Applies to the search bar and the floating navigation bar"
+                } else {
+                    "Applies to the search bar (the navigation bar is the standard Material one on this design)"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 12.dp, top = 4.dp),
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "Accent color",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+            ) {
+                AccentColorOption.entries.forEach { option ->
+                    AccentSwatch(option, selected = theme.accent == option) { vm.setAccent(option) }
+                }
+            }
+            Text(
+                theme.accent.label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 12.dp, top = 4.dp),
+            )
+            Spacer(Modifier.height(12.dp))
+            ExpressiveSegmentedColumn {
+                ColorStyleOption.entries.forEachIndexed { i, style ->
+                    ExpressiveSegmentedRow(
+                        index = i,
+                        count = ColorStyleOption.entries.size,
+                        selected = theme.colorStyle == style,
+                        onClick = { vm.setColorStyle(style) },
+                    ) {
+                        StylePreview(style)
+                        SettingText(style.label, style.description, Modifier.weight(1f))
+                        if (theme.colorStyle == style) Icon(Icons.Filled.Check, contentDescription = "Selected")
+                    }
+                }
+            }
+
+            // ---- Display options -------------------------------------------------------------
+            SectionHeader("Display options")
+            ExpressiveSegmentedColumn {
+                ToggleRow(0, 3, Icons.Filled.SortByAlpha, "Sort by last name", "Contacts are ordered by surname", settings.sortByLastName, vm::setSortByLastName)
+                ToggleRow(1, 3, Icons.Filled.LocationOn, "Show caller location", "City or country for unknown numbers", settings.showCallerLocation, vm::setShowCallerLocation)
+                ToggleRow(2, 3, Icons.Filled.PhotoFilter, "Monochrome caller photo", "Black & white photo on the incoming call screen", settings.grayscaleCallerPhoto, vm::setGrayscaleCallerPhoto)
+            }
+
+            // ---- Calls -------------------------------------------------------------------------
+            SectionHeader("Calls")
+            ExpressiveSegmentedColumn {
+                NavRow(0, 5, Icons.Filled.Block, "Blocked numbers", if (blocked.isEmpty()) "No blocked numbers" else "${blocked.size} blocked") {
+                    vm.navigate(Route.BlockedNumbers)
+                }
+                NavRow(1, 5, Icons.AutoMirrored.Filled.Message, "Quick responses", settings.quickResponses.first()) {
+                    vm.navigate(Route.QuickResponses)
+                }
+                NavRow(2, 5, Icons.Filled.SimCard, "Calling accounts", "SIMs, Wi-Fi calling and call forwarding") {
+                    PhoneIntents.open(context, TelecomManager.ACTION_CHANGE_PHONE_ACCOUNTS)
+                }
+                NavRow(3, 5, Icons.AutoMirrored.Filled.VolumeUp, "Sounds and vibration", "Ringtone and vibrate for calls") {
+                    PhoneIntents.open(context, Settings.ACTION_SOUND_SETTINGS)
+                }
+                NavRow(4, 5, Icons.Filled.Accessibility, "Accessibility", "TTY, hearing aids and real-time text") {
+                    PhoneIntents.open(context, Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                }
+            }
+
+            // ---- Dialpad -----------------------------------------------------------------------
+            SectionHeader("Dialpad")
+            ExpressiveSegmentedColumn {
+                ToggleRow(0, 2, Icons.Filled.Dialpad, "Dialpad tones", "Play tones when keys are pressed", settings.dialpadTones, vm::setDialpadTones)
+                ToggleRow(1, 2, Icons.Filled.Vibration, "Dialpad haptics", "Vibrate when keys are pressed", settings.dialpadHaptics, vm::setDialpadHaptics)
+            }
+
+            // ---- About -------------------------------------------------------------------------
+            SectionHeader("About")
+            ExpressiveSegmentedRow(index = 0, count = 1) {
+                SettingIcon(Icons.Filled.Info)
+                SettingText(
+                    appName,
+                    "Version ${runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1.0"} · Android ${Build.VERSION.RELEASE}",
+                    Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingIcon(icon: ImageVector, highlighted: Boolean = false) {
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(M3ExpressivePolygons.Cookie9Sided)
+            .background(if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = if (highlighted) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+@Composable
+private fun SettingText(title: String, summary: String?, modifier: Modifier = Modifier) {
+    Column(modifier.padding(horizontal = 14.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        if (!summary.isNullOrBlank()) {
+            Text(
+                summary,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ToggleRow(
+    index: Int,
+    count: Int,
+    icon: ImageVector,
+    title: String,
+    summary: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    ExpressiveSegmentedRow(index = index, count = count, onClick = { onChange(!checked) }, contentPadding = PaddingValues(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp)) {
+        SettingIcon(icon)
+        SettingText(title, summary, Modifier.weight(1f))
+        ExpressiveSwitch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
+private fun NavRow(index: Int, count: Int, icon: ImageVector, title: String, summary: String?, onClick: () -> Unit) {
+    ExpressiveSegmentedRow(index = index, count = count, onClick = onClick) {
+        SettingIcon(icon)
+        SettingText(title, summary, Modifier.weight(1f))
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Accent swatch: circle at rest, morphs into a 9-sided cookie when selected. */
+@Composable
+private fun AccentSwatch(option: AccentColorOption, selected: Boolean, onClick: () -> Unit) {
+    val ring by animateDpAsState(if (selected) 3.dp else 0.dp, M3ExpressiveMotion.fastSpatial(), label = "ring")
+    val shape = if (selected) M3ExpressivePolygons.Cookie9Sided else CircleShape
+    Box(
+        modifier = Modifier
+            .size(52.dp)
+            .border(BorderStroke(ring, MaterialTheme.colorScheme.primary), CircleShape)
+            .padding(5.dp)
+            .clip(shape)
+            .background(
+                if (option == AccentColorOption.WALLPAPER) MaterialTheme.colorScheme.primary else Color(option.seedColorArgb),
+            )
+            .clickable(onClick = onClick)
+            .semantics {
+                contentDescription = option.label
+                this.selected = selected
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        when {
+            selected -> Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+            option == AccentColorOption.WALLPAPER -> Icon(
+                Icons.Filled.Wallpaper,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+/** Three-dot primary / secondary / tertiary preview of a palette style. */
+@Composable
+private fun StylePreview(style: ColorStyleOption) {
+    val seed = MaterialTheme.colorScheme.primary
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val scheme = remember(seed, style, dark) { generateStyledColorScheme(seed, style, dark) }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy((-6).dp),
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(scheme.surfaceContainerHighest)
+            .padding(6.dp),
+    ) {
+        listOf(scheme.primary, scheme.secondary, scheme.tertiary).forEach {
+            Box(
+                Modifier
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .background(it),
+            )
+        }
+    }
+}

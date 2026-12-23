@@ -1,0 +1,152 @@
+<p align="center">
+  <img src="docs/icon.png" width="128" alt="PhoneMaterial+ icon" />
+</p>
+
+<h1 align="center">PhoneMaterial+</h1>
+
+<p align="center">
+  A full replacement phone (dialer) app for Android, built with Jetpack Compose and Material 3 Expressive,<br/>
+  with optional <b>Material 3 Frosted</b> and <b>Liquid Glass</b> design systems.
+</p>
+
+> [!WARNING]
+> **PhoneMaterial+ is in heavy development and is not ready for prime time.**
+> It is an early alpha: expect bugs, missing pieces and breaking changes between builds. Calling
+> is a critical function, so please keep your stock phone app installed and be ready to switch back
+> (Settings → Apps → Default apps → Phone app) if something goes wrong. Don't rely on it for
+> emergency calls yet.
+
+---
+
+## Screenshots
+
+> Contact photos and names have been blurred for privacy.
+
+| Material 3 Expressive | Liquid Glass | Material 3 Frosted | Settings |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/home-expressive.jpg" width="200" alt="Home, Material 3 Expressive" /> | <img src="docs/screenshots/home-liquid-glass.jpg" width="200" alt="Home, Liquid Glass" /> | <img src="docs/screenshots/home-frosted.jpg" width="200" alt="Home, Material 3 Frosted" /> | <img src="docs/screenshots/settings.jpg" width="200" alt="Settings" /> |
+
+## Features
+
+### Phone app basics
+- **Default phone app.** Takes the system dialer role and handles all incoming and outgoing calls through Android's Telecom `InCallService`.
+- **Three sections:** Favorites, Recents and Contacts. Swipe left and right between them with a fade/scale transition, or tap the navigation bar.
+- **Search** for contacts by name or number from the search bar.
+- **Material You** colors from your wallpaper, or a fixed accent color.
+
+### Favorites
+- Grid of starred contacts with large photo avatars in Material 3 Expressive shapes. Tap to call.
+- **Frequents** list underneath, based on your call history.
+
+### Recents
+- Call log grouped by contact/number, with call type icons (incoming, outgoing, missed, rejected, blocked, voicemail) and relative times.
+- **All / Missed / Contacts** filters.
+- Missed-call badge on the Recents tab. It clears once you actually open Recents.
+- Per-call actions: call back, send a message, add to contacts, copy number, edit number before calling, delete.
+- **Call details** screen with the full history for a number, and the option to delete it.
+- Clear the whole call history from the menu.
+
+### Contacts
+- Alphabetical contact list with section letters, plus a **Create new contact** shortcut.
+- **Contact page:** big Call / Text / Video buttons, every number (tap to call, long-press to copy, message button), recent calls with that contact, star/unstar, edit, share, block/unblock.
+
+### Dialpad
+- Bottom-sheet dialpad with Material 3 Expressive shape-morphing keys.
+- **Animations:** the keys cascade in when the dialpad opens, each press sends out a ripple ring, and the number "pops" as you type.
+- **T9 contact suggestions** while dialing.
+- Auto-formatted, auto-sizing number display.
+- Long-press **0** for `+`, long-press **1** for voicemail, long-press backspace to clear.
+- Add the dialed number to contacts.
+- Optional dialpad **tones** and **haptics**.
+
+### Incoming calls
+- Full-screen incoming call screen with the caller's photo (black & white by default, can be turned off), name, number and location.
+- **Swipe up to answer, swipe down to decline** (with accessibility actions for both), pulsing answer button.
+- **Decline** and **Message** buttons. Message opens editable quick replies, or you can write your own.
+- **Smart presentation:** full screen when you're on the home screen, when the phone is locked or when the screen is off. A compact heads-up pop-up (Android CallStyle notification with Answer / Decline) when you're using another app.
+  *Detecting the home screen needs the optional "Usage access" permission; there's a shortcut in Settings.*
+- Shows over the lock screen and turns the screen on.
+
+### During a call
+- Call screen with status, number, caller location, a contact row with live call timer, and a 3×2 grid of round controls.
+- **Mute, keypad (DTMF tones), speaker, hold, add call** and a big red hang-up button. Buttons morph from circles into rounded squares when switched on.
+- **Audio output picker:** phone, speaker, wired headset and Bluetooth (shows the device name).
+- **Multiple calls:** swap between calls, merge into a conference, manage conference participants (separate or remove).
+- **SIM picker** on dual-SIM phones, with an option to remember the choice.
+- The screen turns off when the phone is at your ear (proximity sensor).
+- Animated, subtle color-hue blur background.
+- **Ongoing call notification** with mute, speaker and hang up, plus a "Return to call" banner inside the app.
+
+### Call blocking
+- Block or unblock numbers from Recents or a contact's page, or add them manually.
+- Uses Android's system blocked-numbers list, so blocking also works with other apps.
+
+### Caller info
+- City/country for unknown numbers (Google's libphonenumber geocoder).
+- International number formatting.
+
+### Design & customization
+- **Three design systems** (Settings → Appearance → Design system):
+  - **Material 3 Expressive:** solid tonal surfaces, the default.
+  - **Material 3 Frosted:** milky frosted acrylic with a bevel over a soft color backdrop.
+  - **Liquid Glass:** clear glass that bends what's behind it, with rim highlights that follow the tilt of your phone.
+- On the glass designs, the search bar, dialpad, floating navigation bar, buttons, filters and list rows are real blurred glass over the content scrolling underneath.
+- **Light / Dark / System** theme.
+- **Accent color:** wallpaper (dynamic) or a choice of preset colors, with **color styles** such as Tonal Spot, Vibrant and Expressive.
+- **Search & navigation bar shape:** rounded (pill) or squared corners.
+- **Expressive motion:** spring-based animations, shape-morphing buttons and haptic feedback throughout.
+- Adaptive layout, with a navigation rail on tablets and unfolded foldables.
+
+### Settings
+- Default phone app status and shortcut.
+- Full-screen calls on the home screen (Usage access shortcut).
+- Appearance (theme, design system, bar shape, accent color, color style).
+- Display options: sort contacts by last name, show caller location, black & white caller photo.
+- Calls: blocked numbers, editable quick responses, calling accounts (SIMs, Wi-Fi calling, call forwarding), sounds and vibration, accessibility (TTY, hearing aids, RTT).
+- Dialpad tones and haptics.
+
+### Not included (yet)
+Visual voicemail, spam detection / call screening, call recording, nearby-places search and RTT inside the app. Most of these need Google services or system privileges.
+
+## Requirements
+
+- Android 8.0 (API 26) or newer. Glass shaders use AGSL on Android 13+; older versions get a simpler fallback look.
+- To make and receive calls, PhoneMaterial+ must be set as the **default phone app** (you're asked on first launch).
+
+## Install
+
+Download the APK from the [Releases](https://github.com/rafyvitto/PhoneMaterialPlus/releases) page, install it, and accept the "default phone app" prompt.
+Early builds are debug-signed. You may need to allow installing apps from your browser or file manager.
+
+## Build from source
+
+1. Clone the repo and open it in a recent Android Studio.
+2. Build with Gradle:
+   ```sh
+   ./gradlew :app:assembleDebug
+   ```
+3. Run the unit tests:
+   ```sh
+   ./gradlew :app:testDebugUnitTest
+   ```
+
+**Tech stack:** Kotlin, Jetpack Compose, Material 3 (Expressive), Android Telecom (`InCallService`, `TelecomManager`), DataStore, Coil 3, libphonenumber, graphics-shapes, Haze.
+
+## Credits
+
+PhoneMaterial+ stands on the shoulders of these projects:
+
+- **[MotoFoldCher / LauncherMaterialPlus](https://github.com/rafyvitto/MotoFoldCher)** by rafyvitto: the base for the theming, Material 3 Expressive components and motion system, color schemes, typography, and both glass design systems. `Material3FrostedEngine.kt` and `LiquidGlassEngine.kt` are ported from it (GPL-3.0).
+- **[QWEA0 / Liquid-Glass-Android](https://github.com/QWEA0/Liquid-Glass-Android)**: the Liquid Glass lens-rim AGSL shader (rounded-rectangle SDF refraction and dispersion) and the gravity-sensor specular light controller. Ported via MotoFoldCher (MIT License).
+- **[Chris Banes / Haze](https://github.com/chrisbanes/haze)**: the real-time backdrop blur (`hazeBlur`) and refractive glass (`hazeGlass`) that power the Frosted and Liquid Glass surfaces (Apache License 2.0).
+- **[marodriguezd / material-3-frosted](https://github.com/marodriguezd/material-3-frosted)**: the Material 3 Frosted design guidelines (translucent blurred chrome with Haze 2 over Material 3 Expressive, accessibility fallbacks) behind the Frosted design system (MIT License).
+- **[kotlalipopus / Expressive-launcher](https://github.com/kotlalipopus/expressive-launcher)**: the Liquid Glass and Material 3 Expressive design tokens and specular chrome that inspired MotoFoldCher's glass styling (MIT License).
+- **[Google libphonenumber](https://github.com/google/libphonenumber)**: phone number formatting and the caller-location geocoder (Apache License 2.0).
+- **[Coil](https://github.com/coil-kt/coil)**: contact photo loading (Apache License 2.0).
+- **[AndroidX / Jetpack Compose & Material 3](https://developer.android.com/jetpack/androidx)** (Apache License 2.0).
+
+Each project above keeps its own license. Please see the linked repositories for the full license texts and copyright notices.
+
+## Status
+
+This is a personal project in active, heavy development. Issues and feedback are welcome, but expect things to change quickly.

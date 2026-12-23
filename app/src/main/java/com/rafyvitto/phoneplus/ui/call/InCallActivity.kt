@@ -1,0 +1,184 @@
+package com.rafyvitto.phoneplus.ui.call
+
+import android.app.KeyguardManager
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.os.PowerManager
+import android.telecom.CallAudioState
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rafyvitto.phoneplus.appContainer
+import com.rafyvitto.phoneplus.data.AppSettings
+import com.rafyvitto.phoneplus.telecom.CallManager
+import com.rafyvitto.phoneplus.telecom.CallNotifier
+import com.rafyvitto.phoneplus.telecom.CallState
+import com.rafyvitto.phoneplus.ui.theme.PhonePlusTheme
+import kotlinx.coroutines.delay
+
+/**
+ * Full-screen call UI shown over the lock screen. Hosts the incoming-call screen while a call is
+ * ringing and the in-call screen otherwise. Finishes shortly after the last call ends.
+ */
+class InCallActivity : ComponentActivity() {
+
+    private var proximityLock: PowerManager.WakeLock? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
+        super.onCreate(savedInstanceState)
+        showOverLockScreen()
+        handleIntent(intent)
+        val initialDialpad = intent.getBooleanExtra(EXTRA_SHOW_DIALPAD, false)
+
+        setContent {
+            val settings by appContainer.settings.settings.collectAsStateWithLifecycle(AppSettings())
+            val calls by CallManager.calls.collectAsStateWithLifecycle()
+            val audio by CallManager.audio.collectAsStateWithLifecycle()
+            val lastEnded by CallManager.lastEnded.collectAsStateWithLifecycle()
+
+            val topLevel = calls.filter { it.parentId == null && it.state != CallState.DISCONNECTED }
+            val ringing = topLevel.firstOrNull { it.state == CallState.RINGING }
+            val primary = topLevel.firstOrNull { it.state == CallState.ACTIVE }
+                ?: topLevel.firstOrNull { it.state != CallState.HOLDING && it.state != CallState.RINGING }
+                ?: topLevel.firstOrNull { it.state != CallState.RINGING }
+
+            LaunchedEffect(topLevel.isEmpty()) {
+                if (topLevel.isEmpty()) {
+                    delay(1400)
+                    if (CallManager.calls.value.none { it.state != CallState.DISCONNECTED }) finishAndRemoveTask()
+                }
+            }
+            val earpiece = audio.route == CallAudioState.ROUTE_EARPIECE || audio.route == CallAudioState.ROUTE_WIRED_HEADSET
+            LaunchedEffect(primary?.state, earpiece, ringing == null) {
+                setProximity(ringing == null && primary != null && earpiece && primary.state != CallState.SELECT_ACCOUNT)
+            }
+
+            // Solid surface tokens here: the call screens draw their own hue backdrop and apply
+            // glass explicitly to the controls; sheets keep opaque backgrounds.
+            PhonePlusTheme(options = settings.theme, forceDark = true, translucentSurfaces = false) {
+                when {
+                    ringing != null -> IncomingCallScreen(
+                        call = ringing,
+                        otherCall = primary,
+                        quickResponses = ringing.cannedResponses.ifEmpty { settings.quickResponses },
+                        grayscalePhoto = settings.grayscaleCallerPhoto,
+                        showLocation = settings.showCallerLocation,
+                    )
+                    primary != null -> InCallScreen(
+                        call = primary,
+                        allCalls = calls,
+                        audio = audio,
+                        showLocation = settings.showCallerLocation,
+                        initialDialpad = initialDialpad,
+                    )
+                    else -> CallEndedScreen(
+                        calls.firstOrNull { it.parentId == null && it.state == CallState.DISCONNECTED } ?: lastEnded,
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        val answerId = intent?.getStringExtra(EXTRA_ANSWER_CALL_ID) ?: return
+        CallManager.answer(answerId)
+        intent.removeExtra(EXTRA_ANSWER_CALL_ID)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun showOverLockScreen() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        } else {
+            window.addFlags(
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
+                    WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD,
+            )
+        }
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    /** Opens the lock screen (e.g. before going to the dialer to add a call). */
+    fun requestUnlock(then: () -> Unit) {
+        val km = getSystemService(KeyguardManager::class.java)
+        if (km?.isKeyguardLocked == true) {
+            km.requestDismissKeyguard(
+                this,
+                object : KeyguardManager.KeyguardDismissCallback() {
+                    override fun onDismissSucceeded() = then()
+                },
+            )
+        } else {
+            then()
+        }
+    }
+
+    private fun setProximity(enabled: Boolean) {
+        val pm = getSystemService(PowerManager::class.java) ?: return
+        if (enabled) {
+            if (proximityLock == null && pm.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)) {
+                proximityLock = pm.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "PhonePlus:proximity")
+            }
+            proximityLock?.takeIf { !it.isHeld }?.acquire(3 * 60 * 60 * 1000L)
+        } else {
+            proximityLock?.takeIf { it.isHeld }?.release(PowerManager.RELEASE_FLAG_WAIT_FOR_NO_PROXIMITY)
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        visible = true
+        // Full-screen UI is visible: no heads-up pop-up on top of it.
+        CallNotifier.setIncomingFullScreen(this, true)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        visible = false
+        // Left the call screen while it's still ringing (e.g. went into another app): fall back to
+        // the heads-up pop-up. Not when the screen just turned off or locked, so pressing power to
+        // silence the ringer doesn't wake the screen again.
+        val interactive = getSystemService(PowerManager::class.java)?.isInteractive ?: false
+        val locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked ?: true
+        if (interactive && !locked && !isChangingConfigurations) CallNotifier.setIncomingFullScreen(this, false)
+    }
+
+    override fun onDestroy() {
+        setProximity(false)
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val EXTRA_SHOW_DIALPAD = "show_dialpad"
+        private const val EXTRA_ANSWER_CALL_ID = "answer_call_id"
+
+        /** True while the call screen is on screen (a waiting call then rings inside it). */
+        @Volatile
+        var visible: Boolean = false
+            private set
+
+        fun intent(context: Context, showDialpad: Boolean = false, answerCallId: String? = null): Intent =
+            Intent(context, InCallActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(EXTRA_SHOW_DIALPAD, showDialpad)
+                .apply { if (answerCallId != null) putExtra(EXTRA_ANSWER_CALL_ID, answerCallId) }
+    }
+}

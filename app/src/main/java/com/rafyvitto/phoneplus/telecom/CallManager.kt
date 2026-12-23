@@ -1,0 +1,352 @@
+package com.rafyvitto.phoneplus.telecom
+
+import android.content.Context
+import android.net.Uri
+import android.os.Build
+import android.telecom.Call
+import android.telecom.CallAudioState
+import android.telecom.PhoneAccountHandle
+import android.telecom.TelecomManager
+import android.telecom.VideoProfile
+import androidx.compose.runtime.Immutable
+import com.rafyvitto.phoneplus.appContainer
+import com.rafyvitto.phoneplus.data.ContactMatch
+import com.rafyvitto.phoneplus.data.PhoneNumbers
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
+
+enum class CallState { NEW, SELECT_ACCOUNT, DIALING, CONNECTING, RINGING, ACTIVE, HOLDING, DISCONNECTING, DISCONNECTED, UNKNOWN }
+
+@Immutable
+data class AccountOption(val handle: PhoneAccountHandle, val label: String, val description: String?)
+
+/** Immutable UI snapshot of a [Call]. */
+@Immutable
+data class CallInfo(
+    val id: String,
+    val state: CallState,
+    val number: String,
+    val formattedNumber: String,
+    val name: String?,
+    val photoUri: String?,
+    val numberLabel: String?,
+    val location: String?,
+    val contactId: Long?,
+    val isConference: Boolean,
+    val childIds: List<String>,
+    val parentId: String?,
+    val connectTimeMillis: Long,
+    val canHold: Boolean,
+    val canMerge: Boolean,
+    val canSwap: Boolean,
+    val canSeparate: Boolean,
+    val canDisconnectChild: Boolean,
+    val isIncoming: Boolean,
+    val disconnectReason: String?,
+    val accountOptions: List<AccountOption>,
+    val accountLabel: String?,
+    val cannedResponses: List<String>,
+) {
+    val title: String get() = name ?: formattedNumber.ifBlank { "Unknown" }
+}
+
+@Immutable
+data class AudioInfo(
+    val muted: Boolean = false,
+    val route: Int = CallAudioState.ROUTE_EARPIECE,
+    val supportedRoutes: Int = CallAudioState.ROUTE_EARPIECE or CallAudioState.ROUTE_SPEAKER,
+    val bluetoothName: String? = null,
+) {
+    val speakerOn: Boolean get() = route == CallAudioState.ROUTE_SPEAKER
+    val bluetoothAvailable: Boolean get() = supportedRoutes and CallAudioState.ROUTE_BLUETOOTH != 0
+}
+
+/**
+ * Single source of truth for live telephony calls. Fed by [PhoneInCallService], observed by the
+ * call UI, notifications and the dialer (for "return to call" banners).
+ */
+object CallManager {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val rawCalls = mutableListOf<Call>()
+    private val callIds = ConcurrentHashMap<Call, String>()
+    // Accessed on the main thread only (Call callbacks and [scope] both run there).
+    private val matches = HashMap<String, ContactMatch?>()
+    private val locations = HashMap<String, String?>()
+    private var nextId = 0
+    private var appContext: Context? = null
+
+    var service: PhoneInCallService? = null
+        private set
+
+    private val _calls = MutableStateFlow<List<CallInfo>>(emptyList())
+    val calls: StateFlow<List<CallInfo>> = _calls.asStateFlow()
+
+    private val _audio = MutableStateFlow(AudioInfo())
+    val audio: StateFlow<AudioInfo> = _audio.asStateFlow()
+
+    /** Calls that ended recently, kept briefly so the UI can show "Call ended". */
+    private val _lastEnded = MutableStateFlow<CallInfo?>(null)
+    val lastEnded: StateFlow<CallInfo?> = _lastEnded.asStateFlow()
+
+    private val callback = object : Call.Callback() {
+        override fun onStateChanged(call: Call, state: Int) = publish()
+        override fun onDetailsChanged(call: Call, details: Call.Details) = publish()
+        override fun onChildrenChanged(call: Call, children: MutableList<Call>) = publish()
+        override fun onParentChanged(call: Call, parent: Call?) = publish()
+        override fun onConferenceableCallsChanged(call: Call, conferenceableCalls: MutableList<Call>) = publish()
+        override fun onCannedTextResponsesLoaded(call: Call, cannedTextResponses: MutableList<String>) = publish()
+        override fun onCallDestroyed(call: Call) = publish()
+    }
+
+    fun attach(service: PhoneInCallService) {
+        this.service = service
+        appContext = service.applicationContext
+    }
+
+    fun detach(service: PhoneInCallService) {
+        if (this.service === service) this.service = null
+    }
+
+    fun onCallAdded(call: Call) {
+        if (rawCalls.contains(call)) return
+        rawCalls += call
+        callIds[call] = "call-${nextId++}"
+        call.registerCallback(callback)
+        resolveContact(call)
+        publish()
+    }
+
+    fun onCallRemoved(call: Call) {
+        call.unregisterCallback(callback)
+        val info = _calls.value.firstOrNull { it.id == callIds[call] }
+        rawCalls -= call
+        callIds.remove(call)
+        if (info != null && info.parentId == null) {
+            _lastEnded.value = info.copy(state = CallState.DISCONNECTED)
+        }
+        publish()
+    }
+
+    @Suppress("DEPRECATION")
+    fun onAudioStateChanged(state: CallAudioState?) {
+        state ?: return
+        val btName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            runCatching { state.activeBluetoothDevice?.name }.getOrNull()
+        } else {
+            null
+        }
+        _audio.value = AudioInfo(state.isMuted, state.route, state.supportedRouteMask, btName)
+    }
+
+    private fun resolveContact(call: Call) {
+        val ctx = appContext ?: return
+        val number = call.number()
+        if (number.isBlank() || matches.containsKey(number)) return
+        matches[number] = null
+        scope.launch {
+            val match = ctx.appContainer.contacts.lookup(number)
+            matches[number] = match
+            locations[number] = PhoneNumbers.geocode(ctx, number)
+            publish()
+        }
+    }
+
+    fun publish() {
+        val ctx = appContext
+        val snapshot = rawCalls.map { it.toInfo(ctx) }
+        _calls.value = snapshot
+        CallNotifier.update(ctx ?: return, snapshot)
+    }
+
+    private fun Call.number(): String =
+        details?.handle?.schemeSpecificPart ?: details?.gatewayInfo?.originalAddress?.schemeSpecificPart ?: ""
+
+    private fun Call.toInfo(ctx: Context?): CallInfo {
+        val d = details
+        val number = number()
+        val match = matches[number]
+        val caps = d.callCapabilities
+        val conferenceable = conferenceableCalls.isNotEmpty()
+        val telecom = ctx?.getSystemService(TelecomManager::class.java)
+        val accountOptions = if (stateCompat() == CallState.SELECT_ACCOUNT) accountOptions(ctx, telecom) else emptyList()
+        val accountLabel = runCatching {
+            @Suppress("MissingPermission")
+            if ((telecom?.callCapablePhoneAccounts?.size ?: 0) > 1) {
+                d.accountHandle?.let { telecom?.getPhoneAccount(it)?.label?.toString() }
+            } else {
+                null
+            }
+        }.getOrNull()
+        val isIncoming = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            d.callDirection == Call.Details.DIRECTION_INCOMING
+        } else {
+            stateCompat() == CallState.RINGING
+        }
+        val name = match?.name ?: d.callerDisplayName?.takeIf { it.isNotBlank() } ?: d.contactDisplayNameCompat()
+        return CallInfo(
+            id = callIds[this] ?: "",
+            state = stateCompat(),
+            number = number,
+            formattedNumber = ctx?.let { PhoneNumbers.format(it, number) } ?: number,
+            name = if (d.hasProperty(Call.Details.PROPERTY_CONFERENCE)) "Conference call" else name,
+            photoUri = match?.photoUri,
+            numberLabel = match?.label,
+            location = locations[number],
+            contactId = match?.contactId,
+            isConference = d.hasProperty(Call.Details.PROPERTY_CONFERENCE),
+            childIds = children.mapNotNull { callIds[it] },
+            parentId = parent?.let { callIds[it] },
+            connectTimeMillis = d.connectTimeMillis,
+            canHold = caps and Call.Details.CAPABILITY_HOLD != 0 || caps and Call.Details.CAPABILITY_SUPPORT_HOLD != 0,
+            canMerge = caps and Call.Details.CAPABILITY_MERGE_CONFERENCE != 0 || conferenceable,
+            canSwap = caps and Call.Details.CAPABILITY_SWAP_CONFERENCE != 0,
+            canSeparate = caps and Call.Details.CAPABILITY_SEPARATE_FROM_CONFERENCE != 0,
+            canDisconnectChild = caps and Call.Details.CAPABILITY_DISCONNECT_FROM_CONFERENCE != 0,
+            isIncoming = isIncoming,
+            disconnectReason = d.disconnectCause?.label?.toString()?.takeIf { it.isNotBlank() },
+            accountOptions = accountOptions,
+            accountLabel = accountLabel,
+            cannedResponses = cannedTextResponses.orEmpty(),
+        )
+    }
+
+    private fun Call.Details.contactDisplayNameCompat(): String? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) contactDisplayName?.takeIf { it.isNotBlank() } else null
+
+    @Suppress("DEPRECATION")
+    fun Call.stateCompat(): CallState {
+        val s = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) details.state else state
+        return when (s) {
+            Call.STATE_NEW -> CallState.NEW
+            Call.STATE_SELECT_PHONE_ACCOUNT -> CallState.SELECT_ACCOUNT
+            Call.STATE_DIALING, Call.STATE_PULLING_CALL -> CallState.DIALING
+            Call.STATE_CONNECTING -> CallState.CONNECTING
+            Call.STATE_RINGING -> CallState.RINGING
+            Call.STATE_ACTIVE -> CallState.ACTIVE
+            Call.STATE_HOLDING -> CallState.HOLDING
+            Call.STATE_DISCONNECTING -> CallState.DISCONNECTING
+            Call.STATE_DISCONNECTED -> CallState.DISCONNECTED
+            else -> CallState.UNKNOWN
+        }
+    }
+
+    private fun Call.accountOptions(ctx: Context?, telecom: TelecomManager?): List<AccountOption> {
+        val fromExtras = runCatching {
+            @Suppress("DEPRECATION")
+            details.intentExtras?.getParcelableArrayList<PhoneAccountHandle>(Call.AVAILABLE_PHONE_ACCOUNTS)
+                ?: details.extras?.getParcelableArrayList<PhoneAccountHandle>(Call.AVAILABLE_PHONE_ACCOUNTS)
+        }.getOrNull()
+        val handles = fromExtras ?: runCatching {
+            @Suppress("MissingPermission")
+            telecom?.callCapablePhoneAccounts
+        }.getOrNull().orEmpty()
+        return handles.mapIndexed { i, h ->
+            val account = runCatching { telecom?.getPhoneAccount(h) }.getOrNull()
+            AccountOption(
+                handle = h,
+                label = account?.label?.toString() ?: "SIM ${i + 1}",
+                description = account?.address?.schemeSpecificPart?.let { n -> ctx?.let { PhoneNumbers.format(it, n) } ?: n },
+            )
+        }
+    }
+
+    private fun find(id: String): Call? = rawCalls.firstOrNull { callIds[it] == id }
+        ?: rawCalls.flatMap { it.children }.firstOrNull { callIds[it] == id }
+
+    // ---- Actions -------------------------------------------------------------------------------
+
+    fun answer(id: String) {
+        find(id)?.answer(VideoProfile.STATE_AUDIO_ONLY)
+    }
+
+    fun reject(id: String, message: String? = null) {
+        val call = find(id) ?: return
+        if (message != null) call.reject(true, message) else call.reject(false, null)
+    }
+
+    fun hangup(id: String) {
+        val call = find(id) ?: return
+        if (call.stateCompat() == CallState.RINGING) call.reject(false, null) else call.disconnect()
+    }
+
+    fun toggleHold(id: String) {
+        val call = find(id) ?: return
+        if (call.stateCompat() == CallState.HOLDING) call.unhold() else call.hold()
+    }
+
+    fun merge(id: String) {
+        val call = find(id) ?: return
+        val conferenceable = call.conferenceableCalls.firstOrNull()
+        if (conferenceable != null) call.conference(conferenceable) else call.mergeConference()
+    }
+
+    fun swap(id: String) {
+        val call = find(id) ?: return
+        if (call.details.can(Call.Details.CAPABILITY_SWAP_CONFERENCE)) {
+            call.swapConference()
+        } else {
+            // Swap between an active and a held call: hold the active one, resume the other.
+            val held = rawCalls.firstOrNull { it != call && it.stateCompat() == CallState.HOLDING }
+            if (call.stateCompat() == CallState.ACTIVE && held != null) held.unhold() else call.unhold()
+        }
+    }
+
+    fun separate(id: String) {
+        find(id)?.splitFromConference()
+    }
+
+    fun selectAccount(id: String, handle: PhoneAccountHandle, setDefault: Boolean) {
+        find(id)?.phoneAccountSelected(handle, setDefault)
+    }
+
+    fun playDtmf(id: String, digit: Char) {
+        find(id)?.playDtmfTone(digit)
+    }
+
+    fun stopDtmf(id: String) {
+        find(id)?.stopDtmfTone()
+    }
+
+    fun setMuted(muted: Boolean) {
+        service?.setMuted(muted)
+    }
+
+    fun setRoute(route: Int) {
+        service?.setAudioRoute(route)
+    }
+
+    fun toggleSpeaker() {
+        val a = _audio.value
+        setRoute(if (a.speakerOn) CallAudioState.ROUTE_WIRED_OR_EARPIECE else CallAudioState.ROUTE_SPEAKER)
+    }
+
+    /** Places a call through Telecom; falls back to ACTION_CALL intent. */
+    fun placeCall(context: Context, number: String, account: PhoneAccountHandle? = null) {
+        val uri = if (number == VOICEMAIL) Uri.fromParts("voicemail", "", null) else Uri.fromParts("tel", number, null)
+        val telecom = context.getSystemService(TelecomManager::class.java)
+        val extras = android.os.Bundle().apply {
+            if (account != null) putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, account)
+        }
+        val placed = runCatching {
+            @Suppress("MissingPermission")
+            telecom.placeCall(uri, extras)
+        }.isSuccess
+        if (!placed) {
+            runCatching {
+                context.startActivity(
+                    android.content.Intent(android.content.Intent.ACTION_CALL, uri)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+        }
+    }
+
+    const val VOICEMAIL = "voicemail"
+}

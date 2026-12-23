@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Behind the (fully opaque) launcher foreground; matches the artwork's glass colour. -->
+    <color name="ic_launcher_background">#2E4956</color>
+</resources>

@@ -1,0 +1,445 @@
+package com.rafyvitto.phoneplus.ui.call
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.CallEnd
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.rafyvitto.phoneplus.telecom.CallInfo
+import com.rafyvitto.phoneplus.telecom.CallManager
+import com.rafyvitto.phoneplus.ui.components.ContactAvatar
+import com.rafyvitto.phoneplus.ui.components.GrayscaleFilter
+import com.rafyvitto.phoneplus.ui.theme.CallColors
+import com.rafyvitto.phoneplus.ui.theme.ExpressiveSegmentedColumn
+import com.rafyvitto.phoneplus.ui.theme.ExpressiveSegmentedRow
+import com.rafyvitto.phoneplus.ui.theme.M3ExpressiveMotion
+import com.rafyvitto.phoneplus.ui.theme.M3ExpressivePolygons
+import com.rafyvitto.phoneplus.ui.theme.LocalGlass
+import com.rafyvitto.phoneplus.ui.theme.glassSurface
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * Incoming call screen (left mockup): full-bleed caller photo, name + number on top, a pulsing
+ * answer orb (swipe up to answer, down to decline) and white pill actions at the bottom.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun IncomingCallScreen(
+    call: CallInfo,
+    otherCall: CallInfo?,
+    quickResponses: List<String>,
+    grayscalePhoto: Boolean,
+    showLocation: Boolean,
+) {
+    var showMessages by remember { mutableStateOf(false) }
+    val subtitle = remember(call) {
+        buildString {
+            if (call.name != null) {
+                call.numberLabel?.let { append(it).append(' ') }
+                append(call.formattedNumber)
+            } else {
+                append("Incoming call")
+            }
+        }
+    }
+
+    val backdropHaze = rememberHazeState()
+    val glass = LocalGlass.current
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(CallColors.CallBackground),
+    ) {
+        Box(Modifier.fillMaxSize().hazeSource(backdropHaze)) {
+            CallerBackdrop(call = call, grayscale = grayscalePhoto)
+        }
+
+        CompositionLocalProvider(LocalGlass provides glass.copy(hazeState = backdropHaze)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.height(40.dp))
+            Text(
+                text = call.title,
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.85f),
+                textAlign = TextAlign.Center,
+            )
+            val meta = listOfNotNull(call.location?.takeIf { showLocation }, call.accountLabel).joinToString(" · ")
+            if (meta.isNotBlank()) {
+                Text(meta, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.65f))
+            }
+            if (otherCall != null) {
+                Spacer(Modifier.height(12.dp))
+                Surface(shape = CircleShape, color = Color.White.copy(alpha = 0.14f), contentColor = Color.White) {
+                    Text(
+                        "Answering holds your call with ${otherCall.title}",
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    )
+                }
+            }
+
+            Spacer(Modifier.weight(1f))
+            AnswerOrb(
+                onAnswer = { CallManager.answer(call.id) },
+                onDecline = { CallManager.reject(call.id) },
+            )
+            Spacer(Modifier.height(36.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                WhitePill(icon = Icons.Filled.CallEnd, label = "Decline") { CallManager.reject(call.id) }
+                WhitePill(icon = Icons.Outlined.ChatBubbleOutline, label = "Message") { showMessages = true }
+            }
+            Spacer(Modifier.height(28.dp))
+        }
+        }
+    }
+
+    if (showMessages) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(onDismissRequest = { showMessages = false }, sheetState = sheetState) {
+            QuickResponseSheet(
+                responses = quickResponses,
+                onSend = { msg ->
+                    showMessages = false
+                    CallManager.reject(call.id, msg)
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun CallerBackdrop(call: CallInfo, grayscale: Boolean) {
+    if (call.photoUri != null) {
+        AsyncImage(
+            model = call.photoUri,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            colorFilter = if (grayscale) GrayscaleFilter else null,
+            modifier = Modifier.fillMaxSize(),
+        )
+    } else {
+        // No photo: drifting hue blur with a large M3 Expressive cookie avatar.
+        CallHueBackdrop(intensity = 0.30f)
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            ContactAvatar(
+                name = call.name,
+                photoUri = null,
+                size = 200.dp,
+                shape = M3ExpressivePolygons.Cookie12Sided,
+                modifier = Modifier.offset(y = (-60).dp),
+            )
+        }
+    }
+    // Legibility scrims (top for the name, bottom for the controls).
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    0f to Color.Black.copy(alpha = 0.72f),
+                    0.28f to Color.Transparent,
+                    0.55f to Color.Transparent,
+                    1f to Color.Black.copy(alpha = 0.85f),
+                ),
+            ),
+    )
+}
+
+/**
+ * Pulsing concentric rings around a white answer button. Dragging up morphs it green and answers
+ * past the threshold; dragging down morphs it red and declines. Spring-returns otherwise.
+ */
+@Composable
+private fun AnswerOrb(onAnswer: () -> Unit, onDecline: () -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val thresholdPx = with(density) { 110.dp.toPx() }
+    val offset = remember { Animatable(0f) }
+    var showHint by remember { mutableStateOf(false) }
+    var committed by remember { mutableStateOf(false) }
+
+    val pulse = rememberInfiniteTransition(label = "pulse")
+    val ring by pulse.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Restart),
+        label = "ring",
+    )
+    val nudge by pulse.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1100), RepeatMode.Reverse),
+        label = "nudge",
+    )
+
+    val progress = (offset.value / thresholdPx).coerceIn(-1f, 1f)
+    val answerColor = CallColors.Answer
+    val declineColor = CallColors.HangUp
+    val orbColor by animateColorAsState(
+        when {
+            progress < -0.15f -> lerp(Color.White, answerColor, (-progress).coerceIn(0f, 1f))
+            progress > 0.15f -> lerp(Color.White, declineColor, progress.coerceIn(0f, 1f))
+            else -> Color.White
+        },
+        M3ExpressiveMotion.fastEffects(),
+        label = "orb",
+    )
+    val iconTint = if (abs(progress) > 0.5f) Color.White else if (progress > 0.15f) declineColor else answerColor
+    val idleBob = if (offset.value == 0f && !committed) -nudge * with(density) { 8.dp.toPx() } else 0f
+
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        AnimatedVisibility(visible = showHint, enter = fadeIn(), exit = fadeOut()) {
+            Text(
+                "Swipe up to answer · down to decline",
+                color = Color.White.copy(alpha = 0.85f),
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(bottom = 12.dp),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(230.dp)
+                .semantics {
+                    contentDescription = "Incoming call. Swipe up to answer, down to decline."
+                    customActions = listOf(
+                        CustomAccessibilityAction("Answer") { onAnswer(); true },
+                        CustomAccessibilityAction("Decline") { onDecline(); true },
+                    )
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            // Outer pulsing ring
+            Box(
+                Modifier
+                    .size(230.dp)
+                    .graphicsLayer {
+                        val s = 0.75f + 0.25f * ring
+                        scaleX = s
+                        scaleY = s
+                        alpha = (1f - ring) * 0.5f
+                    }
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.18f)),
+            )
+            Box(
+                Modifier
+                    .size(170.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.10f)),
+            )
+            Box(
+                Modifier
+                    .size(124.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.10f)),
+            )
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(0, (offset.value + idleBob).roundToInt()) }
+                    .size(76.dp)
+                    .graphicsLayer {
+                        val s = 1f + 0.12f * abs(progress)
+                        scaleX = s
+                        scaleY = s
+                    }
+                    .clip(CircleShape)
+                    .background(orbColor)
+                    .clickable {
+                        showHint = true
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    .pointerInput(Unit) {
+                        detectVerticalDragGestures(
+                            onDragStart = { showHint = true },
+                            onVerticalDrag = { change, dy ->
+                                change.consume()
+                                scope.launch {
+                                    val next = (offset.value + dy).coerceIn(-thresholdPx * 1.4f, thresholdPx * 1.4f)
+                                    offset.snapTo(next)
+                                }
+                            },
+                            onDragEnd = {
+                                val v = offset.value
+                                when {
+                                    v <= -thresholdPx -> {
+                                        committed = true
+                                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                        onAnswer()
+                                    }
+                                    v >= thresholdPx -> {
+                                        committed = true
+                                        haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                                        onDecline()
+                                    }
+                                    else -> scope.launch { offset.animateTo(0f, M3ExpressiveMotion.fastSpatial()) }
+                                }
+                            },
+                            onDragCancel = { scope.launch { offset.animateTo(0f, M3ExpressiveMotion.fastSpatial()) } },
+                        )
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                val icon: ImageVector = if (progress > 0.15f) Icons.Filled.CallEnd else Icons.Filled.Call
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier
+                        .size(34.dp)
+                        .rotate(if (progress > 0.15f) 0f else -12f * nudge),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WhitePill(icon: ImageVector, label: String, onClick: () -> Unit) {
+    // White pill from the mockup; frosted / liquid glass pill with white text on glass designs.
+    val glass = LocalGlass.current
+    Surface(
+        shape = CircleShape,
+        color = Color.Transparent,
+        contentColor = if (glass.active) Color.White else Color(0xFF111114),
+        modifier = Modifier
+            .glassSurface(CircleShape, if (glass.active) Color(0xFF2A2A2E) else Color.White, tintAlpha = 0.34f)
+            .clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun QuickResponseSheet(responses: List<String>, onSend: (String) -> Unit) {
+    var custom by remember { mutableStateOf("") }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 24.dp)
+            .imePadding(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Reply with a message", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 8.dp))
+        ExpressiveSegmentedColumn {
+            responses.forEachIndexed { i, text ->
+                ExpressiveSegmentedRow(index = i, count = responses.size, onClick = { onSend(text) }) {
+                    Text(text, style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = custom,
+                onValueChange = { custom = it },
+                placeholder = { Text("Write your own…") },
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = { if (custom.isNotBlank()) onSend(custom.trim()) }, enabled = custom.isNotBlank()) {
+                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send")
+            }
+        }
+    }
+}
