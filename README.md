@@ -46,6 +46,7 @@
 - **Default phone app.** Takes the system dialer role and handles all incoming and outgoing calls through Android's Telecom `InCallService`.
 - **Three sections:** Favorites, Recents and Contacts. Swipe left and right between them with a fade/scale transition, or tap the navigation bar.
 - **Search** for contacts by name or number from the search bar.
+- **Nearby places (opt-in):** search results can also list nearby businesses with a phone number from OpenStreetMap. Tap to call, or tap the row to open it in your maps app. Off until you turn it on; when on, your search text and a location rounded to about 1 km are sent to public OpenStreetMap (Overpass) servers. These free servers are often busy, so results can take a while or fail; the app falls back to community mirrors and shows a "busy" note if none answer.
 - **Material You** colors from your wallpaper, or a fixed accent color.
 
 ### Favorites
@@ -76,9 +77,11 @@
 ### Incoming calls
 - Full-screen incoming call screen with the caller's photo (black & white by default, can be turned off), name, number and location.
 - **Swipe up to answer, swipe down to decline** (with accessibility actions for both), pulsing answer button.
-- **Decline** and **Message** buttons. Message opens editable quick replies, or you can write your own.
-- **Smart presentation:** full screen when you're on the home screen, when the phone is locked or when the screen is off. A compact heads-up pop-up (Android CallStyle notification with Answer / Decline) when you're using another app.
+- Red **Decline** and blue **Message** buttons (coloured glass on the glass designs). Message opens editable quick replies, or you can write your own.
+- **Smart presentation:** full screen when you're on the home screen, when the phone is locked or when the screen is off. A compact pop-up with Answer / Decline when you're using another app.
   *Detecting the home screen needs the optional "Usage access" permission; there's a shortcut in Settings.*
+- **Glass call pop-up:** on Material 3 Frosted and Liquid Glass, the compact pop-up is drawn in your glass design, with real blur of the app underneath on Android 12+. Tap it for the full call screen, swipe it up to hide it (the call stays in the notification shade).
+  *Needs the optional "Display over other apps" permission; until then Android's standard CallStyle pop-up is used.*
 - Shows over the lock screen and turns the screen on.
 
 ### During a call
@@ -88,12 +91,22 @@
 - **Multiple calls:** swap between calls, merge into a conference, manage conference participants (separate or remove).
 - **SIM picker** on dual-SIM phones, with an option to remember the choice.
 - The screen turns off when the phone is at your ear (proximity sensor).
+- **RTT (real-time text):** switch a call to RTT, or accept the other person's request, and chat in a live transcript where each character appears as it's typed. Needs Android 9+, a carrier that supports RTT, and RTT turned on in Android's accessibility settings.
 - Animated, subtle color-hue blur background.
 - **Ongoing call notification** with mute, speaker and hang up, plus a "Return to call" banner inside the app.
 
 ### Call blocking
 - Block or unblock numbers from Recents or a contact's page, or add them manually.
 - Uses Android's system blocked-numbers list, so blocking also works with other apps.
+
+### Spam & call screening
+Settings → Spam & call screening. Every rule is off by default (all calls ring).
+- **Unknown callers:** ring, silence or decline calls from numbers that aren't in your contacts and that you haven't called in the last 30 days.
+- **Possible spoofed numbers:** ring, silence or decline calls that fail your carrier's caller ID verification (STIR/SHAKEN, Android 11+ with carrier support). They always show a warning.
+- **Private & hidden numbers:** ring, silence or decline.
+- **Blocked prefixes:** decline calls from numbers starting with a prefix such as `+1900`.
+- Silenced calls skip the full-screen UI and pop-up and wait quietly in the notification shade with a "Silenced" note; declined calls show in Recents as blocked.
+- Contacts always ring and emergency numbers are never screened. Screening runs entirely on the phone; no numbers are sent anywhere.
 
 ### Caller info
 - City/country for unknown numbers (Google's libphonenumber geocoder).
@@ -112,16 +125,16 @@
 - Adaptive layout, with a navigation rail on tablets and unfolded foldables.
 
 ### Settings
-- Default phone app status and shortcut.
-- Full-screen calls on the home screen (Usage access shortcut).
+- Setup shortcuts for the default phone app, full-screen calls on the home screen (Usage access) and the glass call pop-up (Display over other apps). Each one disappears once it's granted.
 - Appearance (theme, design system, bar shape, accent color, color style).
 - Display options: sort contacts by last name, show caller location, black & white caller photo.
-- Calls: blocked numbers, editable quick responses, calling accounts (SIMs, Wi-Fi calling, call forwarding), sounds and vibration, accessibility (TTY, hearing aids, RTT).
+- Calls: blocked numbers, spam & call screening, editable quick responses, calling accounts (SIMs, Wi-Fi calling, call forwarding), sounds and vibration, accessibility (TTY, hearing aids, RTT).
 - Dialpad tones and haptics.
 - **About:** developer & GitHub card, credits, and a built-in **update checker**. It looks for newer releases (including alpha pre-releases) on GitHub when you open About, shows the release notes, and downloads the new APK in your browser.
 
 ### Not included (yet)
-Visual voicemail, spam detection / call screening, call recording, nearby-places search and RTT inside the app. Most of these need Google services or system privileges.
+- **Planned:** visual voicemail (only works with carriers that support it).
+- **Not possible for a regular app:** call recording and Google-style AI Call Screen (an assistant answering for you), because Android only gives system apps access to call audio.
 
 ## Requirements
 
@@ -159,6 +172,7 @@ PhoneMaterial+ stands on the shoulders of these projects:
 - **[kotlalipopus / Expressive-launcher](https://github.com/kotlalipopus/expressive-launcher)**: the Liquid Glass and Material 3 Expressive design tokens and specular chrome that inspired MotoFoldCher's glass styling (MIT License).
 - **[Google libphonenumber](https://github.com/google/libphonenumber)**: phone number formatting and the caller-location geocoder (Apache License 2.0).
 - **[Coil](https://github.com/coil-kt/coil)**: contact photo loading (Apache License 2.0).
+- **[OpenStreetMap](https://www.openstreetmap.org/copyright)** via the **[Overpass API](https://overpass-api.de/)**: nearby-places data, © OpenStreetMap contributors (ODbL).
 - **[AndroidX / Jetpack Compose & Material 3](https://developer.android.com/jetpack/androidx)** (Apache License 2.0).
 
 Each project above keeps its own license. Please see the linked repositories for the full license texts and copyright notices.

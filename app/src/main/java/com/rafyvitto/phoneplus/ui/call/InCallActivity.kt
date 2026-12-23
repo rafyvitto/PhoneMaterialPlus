@@ -60,8 +60,12 @@ class InCallActivity : ComponentActivity() {
                 }
             }
             val earpiece = audio.route == CallAudioState.ROUTE_EARPIECE || audio.route == CallAudioState.ROUTE_WIRED_HEADSET
-            LaunchedEffect(primary?.state, earpiece, ringing == null) {
-                setProximity(ringing == null && primary != null && earpiece && primary.state != CallState.SELECT_ACCOUNT)
+            // No proximity screen-off during RTT: you're reading and typing, not holding it to your ear.
+            LaunchedEffect(primary?.state, earpiece, ringing == null, primary?.rttActive) {
+                setProximity(
+                    ringing == null && primary != null && earpiece &&
+                        primary.state != CallState.SELECT_ACCOUNT && !primary.rttActive,
+                )
             }
 
             // Solid surface tokens here: the call screens draw their own hue backdrop and apply
@@ -146,7 +150,8 @@ class InCallActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         visible = true
-        // Full-screen UI is visible: no heads-up pop-up on top of it.
+        // Full-screen UI is visible: no heads-up or glass pop-up on top of it.
+        GlassCallPopup.dismiss()
         CallNotifier.setIncomingFullScreen(this, true)
     }
 
@@ -154,11 +159,15 @@ class InCallActivity : ComponentActivity() {
         super.onStop()
         visible = false
         // Left the call screen while it's still ringing (e.g. went into another app): fall back to
-        // the heads-up pop-up. Not when the screen just turned off or locked, so pressing power to
-        // silence the ringer doesn't wake the screen again.
+        // the compact pop-up (glass on the glass designs, else the heads-up). Not when the screen
+        // just turned off or locked, so pressing power to silence the ringer doesn't wake it again.
         val interactive = getSystemService(PowerManager::class.java)?.isInteractive ?: false
         val locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked ?: true
-        if (interactive && !locked && !isChangingConfigurations) CallNotifier.setIncomingFullScreen(this, false)
+        // A call silenced by spam screening stays quiet in the shade.
+        val silenced = CallManager.calls.value.any { it.parentId == null && it.state == CallState.RINGING && it.silenced }
+        if (interactive && !locked && !isChangingConfigurations && !silenced && !GlassCallPopup.showIfRinging(this)) {
+            CallNotifier.setIncomingFullScreen(this, false)
+        }
     }
 
     override fun onDestroy() {

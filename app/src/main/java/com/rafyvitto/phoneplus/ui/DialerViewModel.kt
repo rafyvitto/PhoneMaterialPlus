@@ -43,6 +43,7 @@ sealed interface Route {
     data object Settings : Route
     data object BlockedNumbers : Route
     data object QuickResponses : Route
+    data object SpamScreening : Route
     data object About : Route
 }
 
@@ -265,4 +266,13 @@ class DialerViewModel(app: Application) : AndroidViewModel(app) {
     fun setShowCallerLocation(v: Boolean) = viewModelScope.launch { container.settings.setShowCallerLocation(v) }
     fun setGrayscaleCallerPhoto(v: Boolean) = viewModelScope.launch { container.settings.setGrayscaleCallerPhoto(v) }
     fun setQuickResponses(v: List<String>) = viewModelScope.launch { container.settings.setQuickResponses(v) }
+    fun setScreenUnknown(a: com.rafyvitto.phoneplus.data.ScreenAction) = viewModelScope.launch { container.settings.setScreenUnknown(a) }
+    fun setScreenSpoofed(a: com.rafyvitto.phoneplus.data.ScreenAction) = viewModelScope.launch { container.settings.setScreenSpoofed(a) }
+    fun setScreenPrivate(a: com.rafyvitto.phoneplus.data.ScreenAction) = viewModelScope.launch { container.settings.setScreenPrivate(a) }
+    fun setBlockedPrefixes(v: List<String>) = viewModelScope.launch { container.settings.setBlockedPrefixes(v) }
+    fun setNearbyPlaces(v: Boolean) = viewModelScope.launch { container.settings.setNearbyPlaces(v) }
+
+    /** OpenStreetMap nearby-places search (opt-in; see [com.rafyvitto.phoneplus.data.NearbyPlacesRepository]). */
+    suspend fun searchNearby(query: String) = container.places.search(query)
+    fun hasLocationPermission(): Boolean = container.places.hasLocationPermission()
 }

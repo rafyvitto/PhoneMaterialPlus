@@ -1,6 +1,33 @@
 package com.rafyvitto.phoneplus.ui.search
 
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import androidx.core.net.toUri
+import kotlin.time.Duration.Companion.milliseconds
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.LocationOff
+import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.TravelExplore
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.rafyvitto.phoneplus.data.NearbyPlace
+import com.rafyvitto.phoneplus.data.NearbyPlacesMath
+import com.rafyvitto.phoneplus.data.NearbyResult
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -65,6 +92,23 @@ fun SearchScreen(vm: DialerViewModel, onBack: () -> Unit, onOpenContact: (Long) 
         PhoneNumbers.digitsOnly(query).takeIf { phoneChars && it.count(Char::isDigit) >= 3 }
     }
 
+    // ---- Nearby places (opt-in, OpenStreetMap) ----
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    var locationGranted by remember { mutableStateOf(vm.hasLocationPermission()) }
+    val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { locationGranted = it }
+    var askConsent by remember { mutableStateOf(false) }
+    // Words only (a dialled number isn't a place search).
+    val placesQuery = remember(query) { NearbyPlacesMath.cleanQuery(query)?.takeIf { q -> q.any { it.isLetter() } } }
+    val nearby by produceState<NearbyUi>(NearbyUi.Idle, placesQuery, settings.nearbyPlaces, locationGranted) {
+        if (!settings.nearbyPlaces || placesQuery == null) {
+            value = NearbyUi.Idle
+            return@produceState
+        }
+        value = NearbyUi.Loading
+        delay(700.milliseconds) // wait until typing pauses; keeps OpenStreetMap requests polite
+        value = NearbyUi.Done(vm.searchNearby(placesQuery))
+    }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -103,7 +147,7 @@ fun SearchScreen(vm: DialerViewModel, onBack: () -> Unit, onOpenContact: (Long) 
             }
         }
 
-        if (query.isNotBlank() && results.isEmpty() && dialable == null) {
+        if (query.isNotBlank() && results.isEmpty() && dialable == null && placesQuery == null) {
             EmptyState(icon = Icons.Outlined.SearchOff, title = "No results", message = "No contacts match \"$query\".")
             return@Column
         }
@@ -158,6 +202,148 @@ fun SearchScreen(vm: DialerViewModel, onBack: () -> Unit, onOpenContact: (Long) 
                             Icon(Icons.Filled.Call, contentDescription = "Call ${c.name}", tint = MaterialTheme.colorScheme.primary)
                         }
                     }
+                }
+            }
+            if (placesQuery != null) {
+                item(key = "places-header") { SectionHeader("Nearby places") }
+                nearbySection(
+                    query = placesQuery,
+                    enabled = settings.nearbyPlaces,
+                    state = nearby,
+                    onOffer = { askConsent = true },
+                    onAllowLocation = { locationLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
+                    onCall = { vm.call(it.phone) },
+                    onOpenMap = { place ->
+                        val label = Uri.encode(place.name)
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, "geo:${place.lat},${place.lon}?q=${place.lat},${place.lon}($label)".toUri()))
+                        }
+                    },
+                    onAttribution = {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, NearbyPlacesMath.ATTRIBUTION_URL.toUri())) }
+                    },
+                )
+            }
+        }
+    }
+
+    if (askConsent) {
+        AlertDialog(
+            containerColor = com.rafyvitto.phoneplus.ui.theme.popupDialogColor(),
+            onDismissRequest = { askConsent = false },
+            icon = { Icon(Icons.Outlined.Place, contentDescription = null) },
+            title = { Text("Search nearby places?") },
+            text = {
+                Text(
+                    "To find nearby businesses with a phone number, what you type and your approximate " +
+                        "location (rounded to about 1 km) are sent to public OpenStreetMap (Overpass) servers. " +
+                        "Nothing is sent until you turn this on, and you can turn it off in Settings.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    askConsent = false
+                    vm.setNearbyPlaces(true)
+                    if (!locationGranted) locationLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                }) { Text("Turn on") }
+            },
+            dismissButton = { TextButton(onClick = { askConsent = false }) { Text("Not now") } },
+        )
+    }
+}
+
+@Composable
+private fun Note(text: String, actionIcon: ImageVector? = null, onClick: (() -> Unit)? = null, loading: Boolean = false) {
+    ExpressiveSegmentedRow(index = 0, count = 1, onClick = onClick) {
+        when {
+            loading -> CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+            actionIcon != null -> Icon(actionIcon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        }
+        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 16.dp))
+    }
+}
+
+private sealed interface NearbyUi {
+    data object Idle : NearbyUi
+    data object Loading : NearbyUi
+    data class Done(val result: NearbyResult) : NearbyUi
+}
+
+private fun LazyListScope.nearbySection(
+    query: String,
+    enabled: Boolean,
+    state: NearbyUi,
+    onOffer: () -> Unit,
+    onAllowLocation: () -> Unit,
+    onCall: (NearbyPlace) -> Unit,
+    onOpenMap: (NearbyPlace) -> Unit,
+    onAttribution: () -> Unit,
+) {
+    if (!enabled) {
+        item(key = "places-offer") {
+            Note("Search nearby places for \"$query\" (OpenStreetMap)", Icons.Outlined.TravelExplore, onOffer)
+        }
+        return
+    }
+    when (state) {
+        NearbyUi.Idle -> Unit
+        NearbyUi.Loading -> item(key = "places-loading") { Note("Searching nearby places…", loading = true) }
+        is NearbyUi.Done -> when (val r = state.result) {
+            NearbyResult.NoPermission -> item(key = "places-perm") {
+                Note("Allow location access to search nearby places", Icons.Outlined.MyLocation, onAllowLocation)
+            }
+            NearbyResult.NoLocation -> item(key = "places-noloc") {
+                Note("Couldn't get your location. Turn on location and try again.", Icons.Outlined.LocationOff)
+            }
+            is NearbyResult.Error -> item(key = "places-error") { Note(r.message, Icons.Outlined.CloudOff) }
+            is NearbyResult.Places -> if (r.places.isEmpty()) {
+                item(key = "places-empty") { Note("No nearby places with a phone number match \"$query\"", Icons.Outlined.SearchOff) }
+            } else {
+                itemsIndexed(r.places, key = { _, p -> "place-${p.id}" }) { i, place ->
+                    ExpressiveSegmentedRow(
+                        index = i,
+                        count = r.places.size,
+                        onClick = { onOpenMap(place) },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(bottom = 2.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.tertiaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Outlined.Place, contentDescription = null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
+                        }
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .padding(start = 14.dp),
+                        ) {
+                            Text(place.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                listOfNotNull(place.category, place.address, NearbyPlacesMath.formatDistance(place.distanceMeters)).joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        IconButton(onClick = { onCall(place) }) {
+                            Icon(Icons.Filled.Call, contentDescription = "Call ${place.name}", tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+                item(key = "places-attribution") {
+                    Text(
+                        "Places © OpenStreetMap contributors",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .clickable(onClick = onAttribution)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                    )
                 }
             }
         }

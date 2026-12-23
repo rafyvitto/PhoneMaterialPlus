@@ -5,6 +5,8 @@ import android.net.Uri
 import android.os.Build
 import android.telecom.Call
 import android.telecom.CallAudioState
+import android.telecom.Connection
+import android.telecom.PhoneAccount
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.telecom.VideoProfile
@@ -12,6 +14,9 @@ import androidx.compose.runtime.Immutable
 import com.rafyvitto.phoneplus.appContainer
 import com.rafyvitto.phoneplus.data.ContactMatch
 import com.rafyvitto.phoneplus.data.PhoneNumbers
+import com.rafyvitto.phoneplus.data.ScreenAction
+import com.rafyvitto.phoneplus.data.ScreenReason
+import com.rafyvitto.phoneplus.data.ScreeningVerdicts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -52,6 +57,16 @@ data class CallInfo(
     val accountOptions: List<AccountOption>,
     val accountLabel: String?,
     val cannedResponses: List<String>,
+    /** Spam / screening warning for incoming calls ("Possible spoofed number", "Silenced · Unknown caller"). */
+    val screeningWarning: String? = null,
+    /** Screening silenced this call: it shows quietly in the shade instead of popping up. */
+    val silenced: Boolean = false,
+    /** Real-time text is on for this call (Android 9+). */
+    val rttActive: Boolean = false,
+    /** RTT can be requested: the SIM / carrier account supports it and the call is connected. */
+    val rttAvailable: Boolean = false,
+    /** The other person asked to switch to RTT; answer with [CallManager.respondToRtt]. */
+    val rttRequestId: Int? = null,
 ) {
     val title: String get() = name ?: formattedNumber.ifBlank { "Unknown" }
 }
@@ -97,12 +112,40 @@ object CallManager {
 
     private val callback = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) = publish()
-        override fun onDetailsChanged(call: Call, details: Call.Details) = publish()
+        override fun onDetailsChanged(call: Call, details: Call.Details) {
+            syncRtt(call)
+            publish()
+        }
         override fun onChildrenChanged(call: Call, children: MutableList<Call>) = publish()
         override fun onParentChanged(call: Call, parent: Call?) = publish()
         override fun onConferenceableCallsChanged(call: Call, conferenceableCalls: MutableList<Call>) = publish()
         override fun onCannedTextResponsesLoaded(call: Call, cannedTextResponses: MutableList<String>) = publish()
         override fun onCallDestroyed(call: Call) = publish()
+
+        // RTT (Android 9+; never called on older versions).
+        override fun onRttStatusChanged(call: Call, enabled: Boolean, rttCall: Call.RttCall?) {
+            if (enabled) rttRequests.remove(call)
+            syncRtt(call)
+            publish()
+        }
+        override fun onRttRequest(call: Call, id: Int) {
+            rttRequests[call] = id
+            publish()
+        }
+        override fun onRttInitiationFailure(call: Call, reason: Int) {
+            RttManager.notice.value = "RTT couldn't start. The other phone or network may not support it."
+            publish()
+        }
+    }
+
+    private val rttRequests = HashMap<Call, Int>()
+    private val rttCapableAccounts = HashMap<PhoneAccountHandle, Boolean>()
+
+    private fun syncRtt(call: Call) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+        val id = callIds[call] ?: return
+        val rtt = if (call.isRttActive) call.rttCall else null
+        if (rtt != null) RttManager.onRttActive(id, rtt) else RttManager.onRttInactive(id)
     }
 
     fun attach(service: PhoneInCallService) {
@@ -120,6 +163,7 @@ object CallManager {
         callIds[call] = "call-${nextId++}"
         call.registerCallback(callback)
         resolveContact(call)
+        syncRtt(call) // e.g. an incoming call that's RTT from the start
         publish()
     }
 
@@ -127,7 +171,8 @@ object CallManager {
         call.unregisterCallback(callback)
         val info = _calls.value.firstOrNull { it.id == callIds[call] }
         rawCalls -= call
-        callIds.remove(call)
+        callIds.remove(call)?.let { RttManager.onCallRemoved(it) }
+        rttRequests.remove(call)
         if (info != null && info.parentId == null) {
             _lastEnded.value = info.copy(state = CallState.DISCONNECTED)
         }
@@ -190,6 +235,10 @@ object CallManager {
             stateCompat() == CallState.RINGING
         }
         val name = match?.name ?: d.callerDisplayName?.takeIf { it.isNotBlank() } ?: d.contactDisplayNameCompat()
+        val verdict = if (isIncoming) ScreeningVerdicts.get(number) else null
+        val rttActive = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && isRttActive
+        val spoofed = isIncoming && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            d.callerNumberVerificationStatus == Connection.VERIFICATION_STATUS_FAILED
         return CallInfo(
             id = callIds[this] ?: "",
             state = stateCompat(),
@@ -214,7 +263,21 @@ object CallManager {
             accountOptions = accountOptions,
             accountLabel = accountLabel,
             cannedResponses = cannedTextResponses.orEmpty(),
+            screeningWarning = verdict?.warning ?: if (spoofed) ScreenReason.SPOOFED.label else null,
+            silenced = verdict?.action == ScreenAction.SILENCE,
+            rttActive = rttActive,
+            rttAvailable = !rttActive && stateCompat() == CallState.ACTIVE && rttSupported(telecom, d.accountHandle),
+            rttRequestId = rttRequests[this],
         )
+    }
+
+    /** Whether the call's SIM / account supports RTT (cached; Android 9+). */
+    private fun rttSupported(telecom: TelecomManager?, handle: PhoneAccountHandle?): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || telecom == null || handle == null) return false
+        return rttCapableAccounts.getOrPut(handle) {
+            runCatching { telecom.getPhoneAccount(handle)?.hasCapabilities(PhoneAccount.CAPABILITY_RTT) == true }
+                .getOrDefault(false)
+        }
     }
 
     private fun Call.Details.contactDisplayNameCompat(): String? =
@@ -296,6 +359,22 @@ object CallManager {
             val held = rawCalls.firstOrNull { it != call && it.stateCompat() == CallState.HOLDING }
             if (call.stateCompat() == CallState.ACTIVE && held != null) held.unhold() else call.unhold()
         }
+    }
+
+    /** Asks the other person to switch this call to RTT. */
+    fun requestRtt(id: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) find(id)?.sendRttRequest()
+    }
+
+    fun respondToRtt(id: String, accept: Boolean) {
+        val call = find(id) ?: return
+        val requestId = rttRequests.remove(call) ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) call.respondToRttRequest(requestId, accept)
+        publish()
+    }
+
+    fun stopRtt(id: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) find(id)?.stopRtt()
     }
 
     fun separate(id: String) {

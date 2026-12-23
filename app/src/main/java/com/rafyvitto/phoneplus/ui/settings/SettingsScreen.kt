@@ -32,11 +32,16 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.TravelExplore
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.PhotoFilter
@@ -55,6 +60,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.rafyvitto.phoneplus.telecom.IncomingCallPolicy
+import com.rafyvitto.phoneplus.ui.call.GlassCallPopup
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -95,6 +101,7 @@ fun SettingsScreen(vm: DialerViewModel, onBack: () -> Unit, onRequestDefaultDial
     val blocked by vm.blocked.collectAsStateWithLifecycle()
     val theme = settings.theme
     val appName = androidx.compose.ui.res.stringResource(com.rafyvitto.phoneplus.R.string.app_name)
+    val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     PageScaffold(title = "Settings", onBack = onBack) { padding ->
         Column(
@@ -104,50 +111,70 @@ fun SettingsScreen(vm: DialerViewModel, onBack: () -> Unit, onRequestDefaultDial
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 32.dp),
         ) {
-            // ---- Default app -----------------------------------------------------------------
-            ExpressiveSegmentedRow(
-                index = 0,
-                count = 1,
-                selected = isDefault,
-                containerColor = MaterialTheme.colorScheme.errorContainer,
-                onClick = if (isDefault) null else onRequestDefaultDialer,
-            ) {
-                SettingIcon(Icons.Filled.Phone, highlighted = true)
-                SettingText(
-                    title = if (isDefault) "$appName is your default phone app" else "Set as default phone app",
-                    summary = if (isDefault) "Handling calls, caller info and blocking" else "Required to make and answer calls",
-                    modifier = Modifier.weight(1f),
-                )
-                if (isDefault) Icon(Icons.Filled.Check, contentDescription = null)
-            }
-
-            // ---- Full-screen incoming calls on the home screen (needs Usage access) ----------
+            // ---- Setup prompts: each one disappears once its permission is granted -----------
+            // Re-checked on every resume, so coming back from the system screen hides the row.
             var usageAccess by remember { mutableStateOf(IncomingCallPolicy.hasUsageAccess(context)) }
+            var overlayAllowed by remember { mutableStateOf(GlassCallPopup.canDrawOverlays(context)) }
             androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
                 usageAccess = IncomingCallPolicy.hasUsageAccess(context)
+                overlayAllowed = GlassCallPopup.canDrawOverlays(context)
                 onPauseOrDispose { }
             }
-            Spacer(Modifier.height(2.dp))
-            ExpressiveSegmentedRow(
-                index = 0,
-                count = 1,
-                selected = usageAccess,
-                onClick = {
-                    runCatching { context.startActivity(IncomingCallPolicy.usageAccessIntent(context)) }
-                        .recoverCatching { context.startActivity(IncomingCallPolicy.usageAccessFallbackIntent()) }
-                },
-            ) {
-                SettingIcon(Icons.Filled.Fullscreen, highlighted = !usageAccess)
-                SettingText(
-                    title = "Full-screen calls on the home screen",
-                    summary = if (usageAccess) {
-                        "On: full screen on the home screen, pop-up inside apps"
-                    } else {
-                        "Allow \"Usage access\" so $appName can tell when you're on the home screen. Until then, unlocked calls use the pop-up"
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                if (usageAccess) Icon(Icons.Filled.Check, contentDescription = null)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Default phone app
+                if (!isDefault) {
+                    ExpressiveSegmentedRow(
+                        index = 0,
+                        count = 1,
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        onClick = onRequestDefaultDialer,
+                    ) {
+                        SettingIcon(Icons.Filled.Phone, highlighted = true)
+                        SettingText(
+                            title = "Set as default phone app",
+                            summary = "Required to make and answer calls",
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+
+                // Full-screen incoming calls on the home screen (needs Usage access)
+                if (!usageAccess) {
+                    ExpressiveSegmentedRow(
+                        index = 0,
+                        count = 1,
+                        onClick = {
+                            runCatching { context.startActivity(IncomingCallPolicy.usageAccessIntent(context)) }
+                                .recoverCatching { context.startActivity(IncomingCallPolicy.usageAccessFallbackIntent()) }
+                        },
+                    ) {
+                        SettingIcon(Icons.Filled.Fullscreen, highlighted = true)
+                        SettingText(
+                            title = "Full-screen calls on the home screen",
+                            summary = "Allow \"Usage access\" so $appName can tell when you're on the home screen. Until then, unlocked calls use the pop-up",
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+
+                // Glass incoming-call pop-up (needs "Display over other apps"); glass designs only
+                if (theme.designSystem.isGlass && !overlayAllowed) {
+                    ExpressiveSegmentedRow(
+                        index = 0,
+                        count = 1,
+                        onClick = {
+                            runCatching { context.startActivity(GlassCallPopup.overlaySettingsIntent(context)) }
+                                .recoverCatching { context.startActivity(GlassCallPopup.overlaySettingsFallbackIntent()) }
+                        },
+                    ) {
+                        SettingIcon(Icons.Filled.AcUnit, highlighted = true)
+                        SettingText(
+                            title = "${theme.designSystem.label} call pop-up",
+                            summary = "Allow \"Display over other apps\" so the incoming-call pop-up can use your glass design. Until then, Android's standard pop-up is used",
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
             }
 
             // ---- Appearance ------------------------------------------------------------------
@@ -259,27 +286,41 @@ fun SettingsScreen(vm: DialerViewModel, onBack: () -> Unit, onRequestDefaultDial
             // ---- Display options -------------------------------------------------------------
             SectionHeader("Display options")
             ExpressiveSegmentedColumn {
-                ToggleRow(0, 3, Icons.Filled.SortByAlpha, "Sort by last name", "Contacts are ordered by surname", settings.sortByLastName, vm::setSortByLastName)
-                ToggleRow(1, 3, Icons.Filled.LocationOn, "Show caller location", "City or country for unknown numbers", settings.showCallerLocation, vm::setShowCallerLocation)
-                ToggleRow(2, 3, Icons.Filled.PhotoFilter, "Monochrome caller photo", "Black & white photo on the incoming call screen", settings.grayscaleCallerPhoto, vm::setGrayscaleCallerPhoto)
+                ToggleRow(0, 4, Icons.Filled.SortByAlpha, "Sort by last name", "Contacts are ordered by surname", settings.sortByLastName, vm::setSortByLastName)
+                ToggleRow(1, 4, Icons.Filled.LocationOn, "Show caller location", "City or country for unknown numbers", settings.showCallerLocation, vm::setShowCallerLocation)
+                ToggleRow(2, 4, Icons.Filled.PhotoFilter, "Monochrome caller photo", "Black & white photo on the incoming call screen", settings.grayscaleCallerPhoto, vm::setGrayscaleCallerPhoto)
+                ToggleRow(
+                    3,
+                    4,
+                    Icons.Filled.TravelExplore,
+                    "Nearby places in search",
+                    "Find businesses on OpenStreetMap. Sends your search and approximate location",
+                    settings.nearbyPlaces,
+                ) { on ->
+                    vm.setNearbyPlaces(on)
+                    if (on && !vm.hasLocationPermission()) locationLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                }
             }
 
             // ---- Calls -------------------------------------------------------------------------
             SectionHeader("Calls")
             ExpressiveSegmentedColumn {
-                NavRow(0, 5, Icons.Filled.Block, "Blocked numbers", if (blocked.isEmpty()) "No blocked numbers" else "${blocked.size} blocked") {
+                NavRow(0, 6, Icons.Filled.Block, "Blocked numbers", if (blocked.isEmpty()) "No blocked numbers" else "${blocked.size} blocked") {
                     vm.navigate(Route.BlockedNumbers)
                 }
-                NavRow(1, 5, Icons.AutoMirrored.Filled.Message, "Quick responses", settings.quickResponses.first()) {
+                NavRow(1, 6, Icons.Filled.Shield, "Spam & call screening", screeningSummary(settings.screening)) {
+                    vm.navigate(Route.SpamScreening)
+                }
+                NavRow(2, 6, Icons.AutoMirrored.Filled.Message, "Quick responses", settings.quickResponses.first()) {
                     vm.navigate(Route.QuickResponses)
                 }
-                NavRow(2, 5, Icons.Filled.SimCard, "Calling accounts", "SIMs, Wi-Fi calling and call forwarding") {
+                NavRow(3, 6, Icons.Filled.SimCard, "Calling accounts", "SIMs, Wi-Fi calling and call forwarding") {
                     PhoneIntents.open(context, TelecomManager.ACTION_CHANGE_PHONE_ACCOUNTS)
                 }
-                NavRow(3, 5, Icons.AutoMirrored.Filled.VolumeUp, "Sounds and vibration", "Ringtone and vibrate for calls") {
+                NavRow(4, 6, Icons.AutoMirrored.Filled.VolumeUp, "Sounds and vibration", "Ringtone and vibrate for calls") {
                     PhoneIntents.open(context, Settings.ACTION_SOUND_SETTINGS)
                 }
-                NavRow(4, 5, Icons.Filled.Accessibility, "Accessibility", "TTY, hearing aids and real-time text") {
+                NavRow(5, 6, Icons.Filled.Accessibility, "Accessibility", "TTY, hearing aids and real-time text") {
                     PhoneIntents.open(context, Settings.ACTION_ACCESSIBILITY_SETTINGS)
                 }
             }

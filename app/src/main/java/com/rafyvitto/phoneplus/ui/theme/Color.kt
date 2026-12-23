@@ -60,6 +60,10 @@ object CallColors {
     val Answer = Color(0xFF1E8E3E)
     val AnswerContainer = Color(0xFFFFFFFF)
     val HangUp = Color(0xFFE0261B)
+    /** Blue "Message" (quick reply) action on the incoming call screen. */
+    val Message = Color(0xFF1A73E8)
+    /** Amber spam / spoofed-number warning (readable on light and dark glass). */
+    val Warning = Color(0xFFE8A200)
     val OnHangUp = Color(0xFFFFFFFF)
     val CallBackground = Color(0xFF0E0E10)
     val CallButton = Color(0xFF242427)

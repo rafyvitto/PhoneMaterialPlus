@@ -91,7 +91,7 @@ object CallNotifier {
         }
 
         if (ringing != null && canNotify(context)) {
-            val key = "${ringing.id}|${ringing.title}|${ringing.numberLabel}|$incomingFullScreen"
+            val key = "${ringing.id}|${ringing.title}|${ringing.numberLabel}|${ringing.screeningWarning}|$incomingFullScreen"
             if (key != lastIncomingKey) {
                 lastIncomingKey = key
                 runCatching { nm.notify(ID_INCOMING, buildIncoming(context, ringing)) }
@@ -134,6 +134,7 @@ object CallNotifier {
         val subtitle = listOfNotNull(call.numberLabel, call.formattedNumber.takeIf { call.name != null })
             .joinToString(" ")
             .ifBlank { call.location ?: "Incoming call" }
+            .let { base -> call.screeningWarning?.let { "$it · $base" } ?: base }
         val quiet = incomingFullScreen
         return NotificationCompat.Builder(context, if (quiet) CHANNEL_INCOMING_QUIET else CHANNEL_INCOMING)
             .setSmallIcon(R.drawable.ic_stat_call)

@@ -26,6 +26,10 @@ data class AppSettings(
     /** Squared corners (instead of pill ends) on the search bar and the bottom navigation bar. */
     val squareBars: Boolean = false,
     val quickResponses: List<String> = DEFAULT_QUICK_RESPONSES,
+    /** Spam filtering and unknown-caller screening. */
+    val screening: ScreeningSettings = ScreeningSettings(),
+    /** Opt-in: also search OpenStreetMap for nearby places with a phone number. */
+    val nearbyPlaces: Boolean = false,
 ) {
     companion object {
         val DEFAULT_QUICK_RESPONSES = listOf(
@@ -51,6 +55,11 @@ class SettingsRepository(private val context: Context) {
         val grayscalePhoto = booleanPreferencesKey("grayscale_photo")
         val squareBars = booleanPreferencesKey("square_bars")
         val quickResponses = stringPreferencesKey("quick_responses")
+        val screenUnknown = stringPreferencesKey("screen_unknown")
+        val screenSpoofed = stringPreferencesKey("screen_spoofed")
+        val screenPrivate = stringPreferencesKey("screen_private")
+        val screenPrefixes = stringPreferencesKey("screen_prefixes")
+        val nearbyPlaces = booleanPreferencesKey("nearby_places")
     }
 
     val settings: Flow<AppSettings> = context.settingsStore.data.map { it.toSettings() }
@@ -73,6 +82,13 @@ class SettingsRepository(private val context: Context) {
             ?.filter { it.isNotBlank() }
             ?.takeIf { it.isNotEmpty() }
             ?: AppSettings.DEFAULT_QUICK_RESPONSES,
+        screening = ScreeningSettings(
+            unknown = ScreenAction.fromKey(this[Keys.screenUnknown]),
+            spoofed = ScreenAction.fromKey(this[Keys.screenSpoofed]),
+            privateNumbers = ScreenAction.fromKey(this[Keys.screenPrivate]),
+            blockedPrefixes = this[Keys.screenPrefixes]?.split(SEPARATOR)?.filter { it.isNotBlank() }.orEmpty(),
+        ),
+        nearbyPlaces = this[Keys.nearbyPlaces] ?: false,
     )
 
     suspend fun setDarkTheme(option: DarkThemeOption) = context.settingsStore.edit { it[Keys.darkTheme] = option.key }
@@ -87,6 +103,14 @@ class SettingsRepository(private val context: Context) {
     suspend fun setGrayscaleCallerPhoto(value: Boolean) = context.settingsStore.edit { it[Keys.grayscalePhoto] = value }
     suspend fun setQuickResponses(values: List<String>) = context.settingsStore.edit {
         it[Keys.quickResponses] = values.map { v -> v.replace(SEPARATOR, " ") }.joinToString(SEPARATOR)
+    }
+
+    suspend fun setNearbyPlaces(value: Boolean) = context.settingsStore.edit { it[Keys.nearbyPlaces] = value }
+    suspend fun setScreenUnknown(action: ScreenAction) = context.settingsStore.edit { it[Keys.screenUnknown] = action.key }
+    suspend fun setScreenSpoofed(action: ScreenAction) = context.settingsStore.edit { it[Keys.screenSpoofed] = action.key }
+    suspend fun setScreenPrivate(action: ScreenAction) = context.settingsStore.edit { it[Keys.screenPrivate] = action.key }
+    suspend fun setBlockedPrefixes(values: List<String>) = context.settingsStore.edit {
+        it[Keys.screenPrefixes] = values.distinct().joinToString(SEPARATOR)
     }
 
     private companion object {

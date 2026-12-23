@@ -34,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -94,7 +95,7 @@ import kotlin.math.roundToInt
 
 /**
  * Incoming call screen (left mockup): full-bleed caller photo, name + number on top, a pulsing
- * answer orb (swipe up to answer, down to decline) and white pill actions at the bottom.
+ * answer orb (swipe up to answer, down to decline) and red Decline / blue Message pills at the bottom.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -157,6 +158,19 @@ fun IncomingCallScreen(
             if (meta.isNotBlank()) {
                 Text(meta, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.65f))
             }
+            call.screeningWarning?.let { warning ->
+                Spacer(Modifier.height(12.dp))
+                Surface(shape = CircleShape, color = CallColors.Warning.copy(alpha = 0.92f), contentColor = Color(0xFF231A00)) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(Icons.Filled.Warning, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Text(warning, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
             if (otherCall != null) {
                 Spacer(Modifier.height(12.dp))
                 Surface(shape = CircleShape, color = Color.White.copy(alpha = 0.14f), contentColor = Color.White) {
@@ -175,8 +189,8 @@ fun IncomingCallScreen(
             )
             Spacer(Modifier.height(36.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                WhitePill(icon = Icons.Filled.CallEnd, label = "Decline") { CallManager.reject(call.id) }
-                WhitePill(icon = Icons.Outlined.ChatBubbleOutline, label = "Message") { showMessages = true }
+                ActionPill(icon = Icons.Filled.CallEnd, label = "Decline", color = CallColors.HangUp) { CallManager.reject(call.id) }
+                ActionPill(icon = Icons.Outlined.ChatBubbleOutline, label = "Message", color = CallColors.Message) { showMessages = true }
             }
             Spacer(Modifier.height(28.dp))
         }
@@ -387,16 +401,18 @@ private fun AnswerOrb(onAnswer: () -> Unit, onDecline: () -> Unit) {
     }
 }
 
+/**
+ * Coloured action pill (red Decline, blue Message): solid on Material 3 Expressive, coloured
+ * frosted / liquid glass over the caller photo on the glass designs. White label either way.
+ */
 @Composable
-private fun WhitePill(icon: ImageVector, label: String, onClick: () -> Unit) {
-    // White pill from the mockup; frosted / liquid glass pill with white text on glass designs.
-    val glass = LocalGlass.current
+private fun ActionPill(icon: ImageVector, label: String, color: Color, onClick: () -> Unit) {
     Surface(
         shape = CircleShape,
         color = Color.Transparent,
-        contentColor = if (glass.active) Color.White else Color(0xFF111114),
+        contentColor = Color.White,
         modifier = Modifier
-            .glassSurface(CircleShape, if (glass.active) Color(0xFF2A2A2E) else Color.White, tintAlpha = 0.34f)
+            .glassSurface(CircleShape, color, tintAlpha = 0.62f, refraction = 0.45f, accent = true)
             .clickable(onClick = onClick),
     ) {
         Row(

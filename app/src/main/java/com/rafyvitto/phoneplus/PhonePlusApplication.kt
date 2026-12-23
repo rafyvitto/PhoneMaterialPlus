@@ -14,6 +14,7 @@ class AppContainer(context: Context) {
     val callLog = CallLogRepository(context)
     val blocked = BlockedNumbersRepository(context)
     val settings = SettingsRepository(context)
+    val places = com.rafyvitto.phoneplus.data.NearbyPlacesRepository(context)
 }
 
 class PhonePlusApplication : Application() {

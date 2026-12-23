@@ -2,6 +2,7 @@ package com.rafyvitto.phoneplus.ui.call
 
 import android.content.Intent
 import android.telecom.CallAudioState
+import android.widget.Toast
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -45,10 +47,12 @@ import androidx.compose.material.icons.outlined.AddIcCall
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.Dialpad
 import androidx.compose.material.icons.outlined.Headset
+import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.MicOff
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PhoneInTalk
 import androidx.compose.material.icons.outlined.SwapCalls
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -59,6 +63,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -89,6 +95,8 @@ import com.rafyvitto.phoneplus.telecom.AudioInfo
 import com.rafyvitto.phoneplus.telecom.CallInfo
 import com.rafyvitto.phoneplus.telecom.CallManager
 import com.rafyvitto.phoneplus.telecom.CallState
+import com.rafyvitto.phoneplus.telecom.RttManager
+import com.rafyvitto.phoneplus.telecom.RttTranscript
 import com.rafyvitto.phoneplus.ui.components.ContactAvatar
 import com.rafyvitto.phoneplus.ui.components.Dialpad
 import com.rafyvitto.phoneplus.ui.components.formatTimer
@@ -153,6 +161,17 @@ fun InCallScreen(
     var dtmfDigits by rememberSaveable { mutableStateOf("") }
     var showRoutes by remember { mutableStateOf(false) }
     var showConference by remember { mutableStateOf(false) }
+    var showRtt by rememberSaveable { mutableStateOf(true) }
+    val transcripts by RttManager.transcripts.collectAsState()
+    val transcript = transcripts[call.id]
+    val rttNotice by RttManager.notice.collectAsState()
+    LaunchedEffect(call.rttActive) { if (call.rttActive) showRtt = true }
+    LaunchedEffect(rttNotice) {
+        rttNotice?.let {
+            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+            RttManager.notice.value = null
+        }
+    }
 
     val heldCall = allCalls.firstOrNull { it.parentId == null && it.id != call.id && it.state == CallState.HOLDING }
     val children = allCalls.filter { it.parentId == call.id }
@@ -168,6 +187,7 @@ fun InCallScreen(
                     .fillMaxSize()
                     .statusBarsPadding()
                     .navigationBarsPadding()
+                    .imePadding() // RTT keyboard
                     .padding(horizontal = InCallSpec.SidePadding),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -208,6 +228,7 @@ fun InCallScreen(
                     targetState = when {
                         call.state == CallState.SELECT_ACCOUNT -> Panel.ACCOUNTS
                         showDialpad -> Panel.DIALPAD
+                        showRtt && transcript != null && (call.rttActive || transcript.lines.isNotEmpty()) -> Panel.RTT
                         else -> Panel.CONTROLS
                     },
                     transitionSpec = {
@@ -219,6 +240,7 @@ fun InCallScreen(
                 ) { panel ->
                     when (panel) {
                         Panel.ACCOUNTS -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) { AccountPicker(call) }
+                        Panel.RTT -> RttPanel(call = call, transcript = transcript ?: RttTranscript(), onHide = { showRtt = false })
                         Panel.DIALPAD -> Column(
                             Modifier.fillMaxSize(),
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -244,6 +266,18 @@ fun InCallScreen(
                         Panel.CONTROLS -> Column(Modifier.fillMaxSize()) {
                             Spacer(Modifier.weight(1f))
                             ContactRow(call)
+                            val rttChipLabel = when {
+                                call.rttActive || (transcript?.lines?.isNotEmpty() == true) -> "Show RTT"
+                                call.rttAvailable -> "Switch to RTT"
+                                else -> null
+                            }
+                            if (rttChipLabel != null) {
+                                RttChip(
+                                    label = rttChipLabel,
+                                    onClick = { if (call.rttActive || transcript != null) showRtt = true else CallManager.requestRtt(call.id) },
+                                    modifier = Modifier.padding(start = InCallSpec.ColumnInset, top = 14.dp),
+                                )
+                            }
                             if (call.isConference && children.isNotEmpty()) {
                                 TextButton(
                                     onClick = { showConference = true },
@@ -298,9 +332,20 @@ fun InCallScreen(
             ConferenceSheet(children)
         }
     }
+    if (call.rttRequestId != null) {
+        AlertDialog(
+            containerColor = com.rafyvitto.phoneplus.ui.theme.popupDialogColor(),
+            onDismissRequest = { CallManager.respondToRtt(call.id, accept = false) },
+            icon = { Icon(Icons.Outlined.Keyboard, contentDescription = null) },
+            title = { Text("Switch to real-time text?") },
+            text = { Text("${call.name ?: "The other person"} wants to use RTT. Text appears as it's typed, and you can keep talking too.") },
+            confirmButton = { TextButton(onClick = { CallManager.respondToRtt(call.id, accept = true) }) { Text("Use RTT") } },
+            dismissButton = { TextButton(onClick = { CallManager.respondToRtt(call.id, accept = false) }) { Text("Not now") } },
+        )
+    }
 }
 
-private enum class Panel { CONTROLS, DIALPAD, ACCOUNTS }
+private enum class Panel { CONTROLS, DIALPAD, ACCOUNTS, RTT }
 
 private fun statusText(call: CallInfo): String = when (call.state) {
     CallState.NEW, CallState.CONNECTING -> "Connecting…"

@@ -21,6 +21,10 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- About: check GitHub Releases for updates and load the developer avatar. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Optional ("Display over other apps"): the Frosted / Liquid Glass incoming-call pop-up. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Optional: approximate location for the opt-in nearby-places search (OpenStreetMap). -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Optional "Usage access": lets incoming calls go full screen when you're on the home screen. -->
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
@@ -77,6 +81,7 @@
 
         <activity
             android:name=".ui.call.InCallActivity"
+            android:windowSoftInputMode="adjustResize"
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleInstance"
@@ -94,6 +99,16 @@
                 android:value="true" />
             <intent-filter>
                 <action android:name="android.telecom.InCallService" />
+            </intent-filter>
+        </service>
+
+        <!-- Spam filtering / unknown-caller screening (asked by Telecom before a call rings). -->
+        <service
+            android:name=".telecom.PhoneCallScreeningService"
+            android:exported="true"
+            android:permission="android.permission.BIND_SCREENING_SERVICE">
+            <intent-filter>
+                <action android:name="android.telecom.CallScreeningService" />
             </intent-filter>
         </service>
 
