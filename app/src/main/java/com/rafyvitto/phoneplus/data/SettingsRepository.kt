@@ -11,8 +11,14 @@ import com.rafyvitto.phoneplus.ui.theme.ColorStyleOption
 import com.rafyvitto.phoneplus.ui.theme.DarkThemeOption
 import com.rafyvitto.phoneplus.ui.theme.DesignSystem
 import com.rafyvitto.phoneplus.ui.theme.ThemeOptions
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 
 private val Context.settingsStore by preferencesDataStore(name = "phoneplus_settings")
 
@@ -63,6 +69,14 @@ class SettingsRepository(private val context: Context) {
     }
 
     val settings: Flow<AppSettings> = context.settingsStore.data.map { it.toSettings() }
+
+    /**
+     * Process-wide cache of [settings]: `null` until DataStore's first read from disk finishes,
+     * then always the latest value. Screens wait for it so they never draw the default theme
+     * (Material 3 Expressive) for a frame before the saved design system is known.
+     */
+    val current: StateFlow<AppSettings?> =
+        settings.stateIn(CoroutineScope(SupervisorJob() + Dispatchers.IO), SharingStarted.Eagerly, null)
 
     private fun Preferences.toSettings() = AppSettings(
         theme = ThemeOptions(

@@ -7,11 +7,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rafyvitto.phoneplus.ui.DialerViewModel
 import com.rafyvitto.phoneplus.ui.HomeTab
 import com.rafyvitto.phoneplus.ui.PhonePlusApp
+import com.rafyvitto.phoneplus.ui.holdFirstFrameUntil
 import com.rafyvitto.phoneplus.ui.theme.PhonePlusTheme
 
 class MainActivity : ComponentActivity() {
@@ -22,13 +24,25 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) handleIntent(intent)
+        val savedSettings = appContainer.settings.current
         setContent {
             val settings by vm.settings.collectAsStateWithLifecycle()
-            PhonePlusTheme(options = settings.theme) {
-                PhonePlusApp(vm)
+            val loaded by savedSettings.collectAsStateWithLifecycle()
+            // Compose only once the view model holds the settings read from disk, so the first
+            // frame already uses the saved design system instead of the default one.
+            if (themeReady || (loaded != null && settings == loaded)) {
+                SideEffect { themeReady = true }
+                PhonePlusTheme(options = settings.theme) {
+                    PhonePlusApp(vm)
+                }
             }
         }
+        holdFirstFrameUntil { themeReady }
     }
+
+    /** Set once the UI has been composed with the saved settings; read by the first-frame gate. */
+    @Volatile
+    private var themeReady = false
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

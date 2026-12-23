@@ -13,6 +13,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rafyvitto.phoneplus.appContainer
@@ -20,6 +21,7 @@ import com.rafyvitto.phoneplus.data.AppSettings
 import com.rafyvitto.phoneplus.telecom.CallManager
 import com.rafyvitto.phoneplus.telecom.CallNotifier
 import com.rafyvitto.phoneplus.telecom.CallState
+import com.rafyvitto.phoneplus.ui.holdFirstFrameUntil
 import com.rafyvitto.phoneplus.ui.theme.PhonePlusTheme
 import kotlinx.coroutines.delay
 
@@ -42,7 +44,9 @@ class InCallActivity : ComponentActivity() {
         val initialDialpad = intent.getBooleanExtra(EXTRA_SHOW_DIALPAD, false)
 
         setContent {
-            val settings by appContainer.settings.settings.collectAsStateWithLifecycle(AppSettings())
+            val loaded by appContainer.settings.current.collectAsStateWithLifecycle()
+            val settings = loaded ?: AppSettings()
+            if (loaded != null) SideEffect { themeReady = true }
             val calls by CallManager.calls.collectAsStateWithLifecycle()
             val audio by CallManager.audio.collectAsStateWithLifecycle()
             val lastEnded by CallManager.lastEnded.collectAsStateWithLifecycle()
@@ -92,7 +96,13 @@ class InCallActivity : ComponentActivity() {
                 }
             }
         }
+        // Short hold: a ringing call must appear fast, so fall back to defaults after 400 ms.
+        holdFirstFrameUntil(timeoutMs = 400) { themeReady }
     }
+
+    /** Set once the call UI has been composed with the saved settings; read by the first-frame gate. */
+    @Volatile
+    private var themeReady = false
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -124,8 +125,8 @@ class DialerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---- Data ---------------------------------------------------------------------------------
-    val settings: StateFlow<AppSettings> = container.settings.settings
-        .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
+    val settings: StateFlow<AppSettings> = container.settings.current.filterNotNull()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, container.settings.current.value ?: AppSettings())
 
     val contacts: StateFlow<List<Contact>> =
         combine(refresh, settings.map { it.sortByLastName }.distinctUntilChanged()) { _, sort -> sort }

@@ -146,7 +146,7 @@ object GlassCallPopup {
         CallManager.calls.value.firstOrNull { it.parentId == null && it.state == CallState.RINGING }
 
     /** Current settings; DataStore caches after the first read, so this is near-instant. */
-    private fun settingsNow(context: Context): AppSettings = runBlocking {
+    private fun settingsNow(context: Context): AppSettings = context.appContainer.settings.current.value ?: runBlocking {
         withTimeoutOrNull(400.milliseconds) { context.appContainer.settings.settings.first() }
     } ?: AppSettings()
 
