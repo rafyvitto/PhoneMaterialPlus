@@ -18,3 +18,8 @@ local.properties
 .kotlin/
 
 /.idea/deploymentTargetSelector.xml
+
+# Release signing: never commit keys or their passwords
+keystore.properties
+*.jks
+*.keystore

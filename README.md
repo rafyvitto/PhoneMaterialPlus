@@ -116,7 +116,7 @@ Visual voicemail, spam detection / call screening, call recording, nearby-places
 ## Install
 
 Download the APK from the [Releases](https://github.com/rafyvitto/PhoneMaterialPlus/releases) page, install it, and accept the "default phone app" prompt.
-Early builds are debug-signed. You may need to allow installing apps from your browser or file manager.
+You may need to allow installing apps from your browser or file manager. Release APKs are signed with the project's release key. If you previously installed a debug build you built yourself, uninstall it first: Android won't update an app signed with a different key.
 
 ## Build from source
 
@@ -125,6 +125,7 @@ Early builds are debug-signed. You may need to allow installing apps from your b
    ```sh
    ./gradlew :app:assembleDebug
    ```
+   For a signed release build (`./gradlew :app:assembleRelease`), put a `keystore.properties` file in the project root with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`. It's git-ignored. Without it, release builds come out unsigned.
 3. Run the unit tests:
    ```sh
    ./gradlew :app:testDebugUnitTest
