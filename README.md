@@ -9,6 +9,13 @@
   with optional <b>Material 3 Frosted</b> and <b>Liquid Glass</b> design systems.
 </p>
 
+<p align="center">
+  <a href="https://github.com/rafyvitto/PhoneMaterialPlus/releases"><img src="https://img.shields.io/github/v/release/rafyvitto/PhoneMaterialPlus?include_prereleases&label=release&color=0a7bbb" alt="Latest release" /></a>
+  <a href="https://github.com/rafyvitto/PhoneMaterialPlus/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/rafyvitto/PhoneMaterialPlus/tests.yml?branch=main&label=tests" alt="Tests" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/rafyvitto/PhoneMaterialPlus?color=0a7bbb" alt="License: GPL-3.0" /></a>
+  <a href="https://github.com/rafyvitto/PhoneMaterialPlus/stargazers"><img src="https://img.shields.io/github/stars/rafyvitto/PhoneMaterialPlus?style=social" alt="GitHub stars" /></a>
+</p>
+
 > [!WARNING]
 > **PhoneMaterial+ is in heavy development and is not ready for prime time.**
 > It is an early alpha: expect bugs, missing pieces and breaking changes between builds. Calling
@@ -159,3 +166,7 @@ Each project above keeps its own license. Please see the linked repositories for
 ## Status
 
 This is a personal project in active, heavy development. Issues and feedback are welcome, but expect things to change quickly.
+
+## License
+
+PhoneMaterial+ is released under the [GNU General Public License v3.0](LICENSE). Code from the projects listed under [Credits](#credits) keeps its original license.
