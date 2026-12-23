@@ -40,6 +40,15 @@
 | <img src="docs/screenshots/incoming-call.jpg" width="240" alt="Full-screen incoming call with the caller's photo in black and white, a pulsing answer button, and Decline and Message buttons" /> | <img src="docs/screenshots/incoming-call-popup.jpg" width="240" alt="Compact incoming-call pop-up with Decline and Answer buttons shown over the home screen" /> |
 | Caller photo in black & white, swipe up to answer or down to decline, plus **Decline** and **Message** (quick replies). | A compact CallStyle notification with **Answer** / **Decline**, so a call doesn't take over the app you're in. |
 
+### Foldables
+
+> Rendered previews of the call screens on a book-style foldable's inner screen, using a made-up sample contact.
+
+| In call, open flat | Incoming call, open flat | In call, half-open (tabletop) |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/foldable-in-call-open.jpg" width="240" alt="In-call screen on an unfolded inner screen: caller details on top, a compact 3 by 2 grid of call controls with the hang-up button centered below" /> | <img src="docs/screenshots/foldable-incoming-open.jpg" width="240" alt="Incoming call on an unfolded inner screen: avatar and caller name on top, Decline, Answer and Message in one row below" /> | <img src="docs/screenshots/foldable-in-call-tabletop.jpg" width="310" alt="In-call screen in the half-open layout: caller on the upper half, call controls with the hang-up button beside them on the lower half" /> |
+| Caller on top, controls as a compact group with hang-up centered below, instead of the phone layout stretched across the screen. | Caller on top; **Decline**, the answer button and **Message** in one row. | Caller on the upright half, controls on the flat half with hang-up beside them. On the phone the split follows the hinge. |
+
 ## Features
 
 ### Phone app basics
