@@ -98,6 +98,7 @@ fun HomeScreen(
     val isDefault by vm.isDefaultDialer.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val liveCalls by CallManager.calls.collectAsStateWithLifecycle()
+    val voicemail by vm.voicemail.collectAsStateWithLifecycle()
     var confirmClear by remember { mutableStateOf(false) }
 
     val activeCall = liveCalls.firstOrNull { it.parentId == null && it.state != CallState.DISCONNECTED }
@@ -147,14 +148,18 @@ fun HomeScreen(
     }
     // The nav highlight follows the swipe as soon as the target page changes.
     val shownTab = TABS[pendingPage ?: pagerState.targetPage].tab
+    val badges = TabBadges(
+        unreadMissed = unreadMissed,
+        voicemail = if (voicemail.waiting) voicemail.total ?: -1 else 0,
+    )
 
-    HomeNavigationFrame(glassActive = glass.active, selected = shownTab, unreadMissed = unreadMissed, onSelect = selectTab) {
+    HomeNavigationFrame(glassActive = glass.active, selected = shownTab, badges = badges, onSelect = selectTab) {
         Box(Modifier.fillMaxSize()) {
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.surface,
                 // Glass designs: floating glass tab bar; the lists scroll (and blur) underneath it.
                 bottomBar = {
-                    if (glass.active) GlassNavBar(selected = shownTab, unreadMissed = unreadMissed, onSelect = selectTab, squared = settings.squareBars)
+                    if (glass.active) GlassNavBar(selected = shownTab, badges = badges, onSelect = selectTab, squared = settings.squareBars)
                 },
                 topBar = {
                     Column(Modifier.statusBarsPadding()) {
@@ -241,6 +246,13 @@ fun HomeScreen(
                             onUnblock = { vm.unblock(it) },
                             onDelete = { vm.deleteCalls(it) },
                             onVisible = {},
+                            voicemail = voicemail,
+                            onOpenVoicemail = { selectTab(HomeTab.VOICEMAIL) },
+                            onCallVoicemail = { vm.callVoicemail(null) },
+                        )
+                        HomeTab.VOICEMAIL -> com.rafyvitto.phoneplus.ui.voicemail.VoicemailTab(
+                            vm = vm,
+                            contentPadding = padding,
                         )
                         HomeTab.CONTACTS -> ContactsTab(
                             contacts = contacts,
@@ -309,7 +321,12 @@ fun HomeScreen(
 }
 
 @Composable
-private fun SearchPill(onSearch: () -> Unit, onSettings: () -> Unit, onClearHistory: () -> Unit, squared: Boolean) {
+private fun SearchPill(
+    onSearch: () -> Unit,
+    onSettings: () -> Unit,
+    onClearHistory: () -> Unit,
+    squared: Boolean,
+) {
     var menu by remember { mutableStateOf(false) }
     val corner by animateDpAsState(BarShapeMath.searchCornerDp(squared).dp, M3ExpressiveMotion.defaultSpatial(), label = "searchCorner")
     val shape = RoundedCornerShape(corner)

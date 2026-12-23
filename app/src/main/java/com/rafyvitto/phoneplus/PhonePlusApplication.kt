@@ -25,6 +25,7 @@ class PhonePlusApplication : Application() {
         super.onCreate()
         container = AppContainer(this)
         CallNotifier.createChannels(this)
+        com.rafyvitto.phoneplus.telecom.VoicemailNotifier.createChannel(this)
     }
 }
 

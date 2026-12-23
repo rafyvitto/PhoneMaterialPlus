@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.TravelExplore
+import androidx.compose.material.icons.filled.Voicemail
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -305,22 +306,25 @@ fun SettingsScreen(vm: DialerViewModel, onBack: () -> Unit, onRequestDefaultDial
             // ---- Calls -------------------------------------------------------------------------
             SectionHeader("Calls")
             ExpressiveSegmentedColumn {
-                NavRow(0, 6, Icons.Filled.Block, "Blocked numbers", if (blocked.isEmpty()) "No blocked numbers" else "${blocked.size} blocked") {
+                NavRow(0, 7, Icons.Filled.Block, "Blocked numbers", if (blocked.isEmpty()) "No blocked numbers" else "${blocked.size} blocked") {
                     vm.navigate(Route.BlockedNumbers)
                 }
-                NavRow(1, 6, Icons.Filled.Shield, "Spam & call screening", screeningSummary(settings.screening)) {
+                NavRow(1, 7, Icons.Filled.Shield, "Spam & call screening", screeningSummary(settings.screening)) {
                     vm.navigate(Route.SpamScreening)
                 }
-                NavRow(2, 6, Icons.AutoMirrored.Filled.Message, "Quick responses", settings.quickResponses.first()) {
+                NavRow(2, 7, Icons.Filled.Voicemail, "Voicemail", "Call voicemail, notifications and your carrier's app") {
+                    vm.openVoicemail()
+                }
+                NavRow(3, 7, Icons.AutoMirrored.Filled.Message, "Quick responses", settings.quickResponses.first()) {
                     vm.navigate(Route.QuickResponses)
                 }
-                NavRow(3, 6, Icons.Filled.SimCard, "Calling accounts", "SIMs, Wi-Fi calling and call forwarding") {
+                NavRow(4, 7, Icons.Filled.SimCard, "Calling accounts", "SIMs, Wi-Fi calling and call forwarding") {
                     PhoneIntents.open(context, TelecomManager.ACTION_CHANGE_PHONE_ACCOUNTS)
                 }
-                NavRow(4, 6, Icons.AutoMirrored.Filled.VolumeUp, "Sounds and vibration", "Ringtone and vibrate for calls") {
+                NavRow(5, 7, Icons.AutoMirrored.Filled.VolumeUp, "Sounds and vibration", "Ringtone and vibrate for calls") {
                     PhoneIntents.open(context, Settings.ACTION_SOUND_SETTINGS)
                 }
-                NavRow(5, 6, Icons.Filled.Accessibility, "Accessibility", "TTY, hearing aids and real-time text") {
+                NavRow(6, 7, Icons.Filled.Accessibility, "Accessibility", "TTY, hearing aids and real-time text") {
                     PhoneIntents.open(context, Settings.ACTION_ACCESSIBILITY_SETTINGS)
                 }
             }

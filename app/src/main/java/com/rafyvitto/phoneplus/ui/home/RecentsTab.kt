@@ -49,6 +49,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rafyvitto.phoneplus.data.CallType
 import com.rafyvitto.phoneplus.data.RecentGroup
+import com.rafyvitto.phoneplus.data.VoicemailMath
+import com.rafyvitto.phoneplus.data.VoicemailState
+import androidx.compose.material.icons.filled.Voicemail
+import com.rafyvitto.phoneplus.ui.theme.ExpressiveHeroBadge
 import com.rafyvitto.phoneplus.ui.RecentsFilter
 import com.rafyvitto.phoneplus.ui.components.ContactAvatar
 import com.rafyvitto.phoneplus.ui.components.EmptyState
@@ -80,6 +84,9 @@ fun RecentsTab(
     onUnblock: (String) -> Unit,
     onDelete: (List<Long>) -> Unit,
     onVisible: () -> Unit,
+    voicemail: VoicemailState = VoicemailState(),
+    onOpenVoicemail: () -> Unit = {},
+    onCallVoicemail: () -> Unit = {},
 ) {
     LaunchedEffect(Unit) { onVisible() }
     val filtered = remember(groups, filter) {
@@ -111,6 +118,11 @@ fun RecentsTab(
                 onSelect = onFilterChange,
                 modifier = Modifier.padding(vertical = 8.dp),
             )
+        }
+        if (voicemail.waiting) {
+            item(key = "voicemail") {
+                VoicemailCard(voicemail, onOpenVoicemail, onCallVoicemail, Modifier.padding(bottom = 8.dp))
+            }
         }
         if (filtered.isEmpty()) {
             item(key = "empty") {
@@ -144,6 +156,47 @@ fun RecentsTab(
                     modifier = Modifier.padding(bottom = 2.dp),
                 )
             }
+        }
+    }
+}
+
+/** "New voicemail" card at the top of Recents while the carrier reports waiting messages. */
+@Composable
+private fun VoicemailCard(state: VoicemailState, onOpen: () -> Unit, onCall: () -> Unit, modifier: Modifier = Modifier) {
+    ExpressiveSegmentedRow(
+        index = 0,
+        count = 1,
+        onClick = onOpen,
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+        modifier = modifier,
+    ) {
+        ExpressiveHeroBadge(
+            icon = Icons.Filled.Voicemail,
+            size = 44.dp,
+            iconSize = 22.dp,
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+        )
+        Column(
+            Modifier
+                .weight(1f)
+                .padding(start = 14.dp),
+        ) {
+            Text(
+                VoicemailMath.stateTitle(state),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            Text(
+                "Tap for voicemail options",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+            )
+        }
+        IconButton(onClick = onCall) {
+            Icon(Icons.Filled.Call, contentDescription = "Call voicemail", tint = MaterialTheme.colorScheme.onPrimaryContainer)
         }
     }
 }

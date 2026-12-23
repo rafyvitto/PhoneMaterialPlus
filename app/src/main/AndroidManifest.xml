@@ -36,6 +36,8 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.HOME" />
         </intent>
+        <!-- Carrier visual voicemail app, offered from the Voicemail screen and notification. -->
+        <package android:name="com.tmobile.vvm.application" />
     </queries>
 
     <application
@@ -115,6 +117,15 @@
         <receiver
             android:name=".telecom.CallActionReceiver"
             android:exported="false" />
+
+        <!-- "Voicemail waiting" updates: telephony hands the notification to the default phone app. -->
+        <receiver
+            android:name=".telecom.VoicemailNotificationReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.telephony.action.SHOW_VOICEMAIL_NOTIFICATION" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

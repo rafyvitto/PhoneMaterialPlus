@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
     private fun handleIntent(intent: Intent?) {
         intent ?: return
         when {
+            intent.getBooleanExtra(EXTRA_OPEN_VOICEMAIL, false) -> vm.openVoicemail()
             intent.getBooleanExtra(EXTRA_ADD_CALL, false) -> vm.openDialpad("")
             intent.data?.scheme == "tel" -> vm.openDialpad(intent.data?.schemeSpecificPart.orEmpty())
             intent.action == Intent.ACTION_DIAL -> vm.openDialpad("")
@@ -51,5 +52,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_ADD_CALL = "com.rafyvitto.phoneplus.extra.ADD_CALL"
+        /** From the voicemail notification: open the Voicemail screen. */
+        const val EXTRA_OPEN_VOICEMAIL = "com.rafyvitto.phoneplus.extra.OPEN_VOICEMAIL"
     }
 }

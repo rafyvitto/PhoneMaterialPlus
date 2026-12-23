@@ -29,6 +29,8 @@ import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Voicemail
+import androidx.compose.material.icons.outlined.Voicemail
 import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.StarOutline
@@ -65,7 +67,14 @@ internal val TABS = listOf(
     TabSpec(HomeTab.FAVORITES, "Favorites", Icons.Outlined.StarOutline, Icons.Filled.Star),
     TabSpec(HomeTab.RECENTS, "Recents", Icons.Outlined.Schedule, Icons.Filled.Schedule),
     TabSpec(HomeTab.CONTACTS, "Contacts", Icons.Outlined.Contacts, Icons.Filled.Contacts),
+    TabSpec(HomeTab.VOICEMAIL, "Voicemail", Icons.Outlined.Voicemail, Icons.Filled.Voicemail),
 )
+
+/**
+ * Badges on the tab icons: unread missed calls on Recents, waiting voicemail on Voicemail
+ * ([voicemail] > 0 is a count, < 0 means "waiting, count unknown" and shows a dot, 0 is none).
+ */
+internal data class TabBadges(val unreadMissed: Int = 0, val voicemail: Int = 0)
 
 /**
  * Corner radii for the search bar and bottom navigation bar: full pill ends by default, squared
@@ -100,14 +109,21 @@ object HomePagerMotion {
 }
 
 @Composable
-private fun TabIcon(spec: TabSpec, selected: Boolean, unreadMissed: Int) {
+private fun TabIcon(spec: TabSpec, selected: Boolean, badges: TabBadges) {
     val icon = if (selected) spec.selectedIcon else spec.icon
-    if (spec.tab == HomeTab.RECENTS && unreadMissed > 0) {
-        BadgedBox(badge = { Badge { Text(unreadMissed.toString()) } }) {
+    val count = when (spec.tab) {
+        HomeTab.RECENTS -> badges.unreadMissed
+        HomeTab.VOICEMAIL -> badges.voicemail
+        else -> 0
+    }
+    when {
+        count > 0 -> BadgedBox(badge = { Badge { Text(count.toString()) } }) {
             Icon(icon, contentDescription = null)
         }
-    } else {
-        Icon(icon, contentDescription = null)
+        count < 0 -> BadgedBox(badge = { Badge() }) {
+            Icon(icon, contentDescription = null)
+        }
+        else -> Icon(icon, contentDescription = null)
     }
 }
 
@@ -119,7 +135,7 @@ private fun TabIcon(spec: TabSpec, selected: Boolean, unreadMissed: Int) {
 internal fun HomeNavigationFrame(
     glassActive: Boolean,
     selected: HomeTab,
-    unreadMissed: Int,
+    badges: TabBadges,
     onSelect: (HomeTab) -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -134,8 +150,8 @@ internal fun HomeNavigationFrame(
                 item(
                     selected = isSelected,
                     onClick = { onSelect(spec.tab) },
-                    icon = { TabIcon(spec, isSelected, unreadMissed) },
-                    label = { Text(spec.label) },
+                    icon = { TabIcon(spec, isSelected, badges) },
+                    label = { Text(spec.label, maxLines = 1) },
                 )
             }
         },
@@ -148,7 +164,7 @@ internal fun HomeNavigationFrame(
  * glass indicator that springs between tabs.
  */
 @Composable
-internal fun GlassNavBar(selected: HomeTab, unreadMissed: Int, onSelect: (HomeTab) -> Unit, squared: Boolean = false) {
+internal fun GlassNavBar(selected: HomeTab, badges: TabBadges, onSelect: (HomeTab) -> Unit, squared: Boolean = false) {
     val cs = MaterialTheme.colorScheme
     val glass = LocalGlass.current
     val haptics = LocalHapticFeedback.current
@@ -217,7 +233,7 @@ internal fun GlassNavBar(selected: HomeTab, unreadMissed: Int, onSelect: (HomeTa
                         ) {
                             androidx.compose.runtime.CompositionLocalProvider(
                                 androidx.compose.material3.LocalContentColor provides fg,
-                            ) { TabIcon(spec, isSelected, unreadMissed) }
+                            ) { TabIcon(spec, isSelected, badges) }
                         }
                         Text(
                             spec.label,

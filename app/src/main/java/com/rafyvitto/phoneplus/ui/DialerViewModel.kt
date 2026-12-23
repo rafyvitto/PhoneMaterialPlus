@@ -47,7 +47,7 @@ sealed interface Route {
     data object About : Route
 }
 
-enum class HomeTab { FAVORITES, RECENTS, CONTACTS }
+enum class HomeTab { FAVORITES, RECENTS, CONTACTS, VOICEMAIL }
 
 enum class RecentsFilter { ALL, MISSED, CONTACTS }
 
@@ -82,6 +82,14 @@ class DialerViewModel(app: Application) : AndroidViewModel(app) {
         return false
     }
 
+    /** Back to the home screen on the Voicemail tab (notification tap, Settings row). */
+    fun openVoicemail() {
+        backStack.retainAll { it == Route.Home }
+        if (backStack.isEmpty()) backStack.add(Route.Home)
+        dialpadOpen = false
+        tab = HomeTab.VOICEMAIL
+    }
+
     fun openDialpad(number: String = "") {
         backStack.retainAll { it == Route.Home }
         if (backStack.isEmpty()) backStack.add(Route.Home)
@@ -101,6 +109,19 @@ class DialerViewModel(app: Application) : AndroidViewModel(app) {
     val callLog: StateFlow<List<CallLogEntry>> = refresh
         .flatMapLatest { container.callLog.calls() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Voicemail waiting status reported by Android (see VoicemailNotificationReceiver). */
+    val voicemail: StateFlow<com.rafyvitto.phoneplus.data.VoicemailState> =
+        com.rafyvitto.phoneplus.data.VoicemailStore.state(app)
+
+    /** Calls voicemail on the given SIM (account key from the voicemail status), or the default SIM. */
+    fun callVoicemail(accountKey: String? = null) {
+        CallManager.placeCall(
+            getApplication(),
+            CallManager.VOICEMAIL,
+            com.rafyvitto.phoneplus.data.VoicemailAccounts.handle(accountKey),
+        )
+    }
 
     val blocked = refresh
         .flatMapLatest { container.blocked.blocked() }

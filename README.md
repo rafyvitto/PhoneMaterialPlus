@@ -44,7 +44,7 @@
 
 ### Phone app basics
 - **Default phone app.** Takes the system dialer role and handles all incoming and outgoing calls through Android's Telecom `InCallService`.
-- **Three sections:** Favorites, Recents and Contacts. Swipe left and right between them with a fade/scale transition, or tap the navigation bar.
+- **Four sections:** Favorites, Recents, Contacts and Voicemail. Swipe left and right between them with a fade/scale transition, or tap the navigation bar.
 - **Search** for contacts by name or number from the search bar.
 - **Nearby places (opt-in):** search results can also list nearby businesses with a phone number from OpenStreetMap. Tap to call, or tap the row to open it in your maps app. Off until you turn it on; when on, your search text and a location rounded to about 1 km are sent to public OpenStreetMap (Overpass) servers. These free servers are often busy, so results can take a while or fail; the app falls back to community mirrors and shows a "busy" note if none answer.
 - **Material You** colors from your wallpaper, or a fixed accent color.
@@ -108,6 +108,12 @@ Settings → Spam & call screening. Every rule is off by default (all calls ring
 - Silenced calls skip the full-screen UI and pop-up and wait quietly in the notification shade with a "Silenced" note; declined calls show in Recents as blocked.
 - Contacts always ring and emergency numbers are never screened. Screening runs entirely on the phone; no numbers are sent anywhere.
 
+### Voicemail
+- **New-voicemail notifications:** as the default phone app, PhoneMaterial+ takes over Android's "voicemail waiting" notification. It shows the message count, with **Call voicemail** and (if installed) **Open app** buttons. Dual-SIM phones get one per SIM.
+- **Voicemail tab** in the bottom navigation bar, with a badge while messages are waiting. It has call voicemail, your voicemail number, greeting & PIN, and notification settings. A **voicemail card** also appears at the top of Recents while messages are waiting.
+- **Carrier visual voicemail app hand-off:** opens your carrier's app (for example T-Mobile Visual Voicemail) for the message list and playback, or links to it on Google Play.
+- PhoneMaterial+ doesn't download or play voicemails itself. On T-Mobile US, for example, the open visual voicemail protocol is closed to new activations, and the replacement only works for the carrier's own app and system phone apps.
+
 ### Caller info
 - City/country for unknown numbers (Google's libphonenumber geocoder).
 - International number formatting.
@@ -128,12 +134,12 @@ Settings → Spam & call screening. Every rule is off by default (all calls ring
 - Setup shortcuts for the default phone app, full-screen calls on the home screen (Usage access) and the glass call pop-up (Display over other apps). Each one disappears once it's granted.
 - Appearance (theme, design system, bar shape, accent color, color style).
 - Display options: sort contacts by last name, show caller location, black & white caller photo.
-- Calls: blocked numbers, spam & call screening, editable quick responses, calling accounts (SIMs, Wi-Fi calling, call forwarding), sounds and vibration, accessibility (TTY, hearing aids, RTT).
+- Calls: blocked numbers, spam & call screening, voicemail, editable quick responses, calling accounts (SIMs, Wi-Fi calling, call forwarding), sounds and vibration, accessibility (TTY, hearing aids, RTT).
 - Dialpad tones and haptics.
 - **About:** developer & GitHub card, credits, and a built-in **update checker**. It looks for newer releases (including alpha pre-releases) on GitHub when you open About, shows the release notes, and downloads the new APK in your browser.
 
 ### Not included (yet)
-- **Planned:** visual voicemail (only works with carriers that support it).
+- **Visual voicemail inside the app** (message list and playback): not planned for now. Carriers like T-Mobile US only allow it in their own app or system phone apps, so PhoneMaterial+ hands off to the carrier's app instead (see [Voicemail](#voicemail)).
 - **Not possible for a regular app:** call recording and Google-style AI Call Screen (an assistant answering for you), because Android only gives system apps access to call audio.
 
 ## Requirements
