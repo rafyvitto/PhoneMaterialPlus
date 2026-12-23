@@ -137,7 +137,7 @@ You may need to allow installing apps from your browser or file manager. Release
 
 PhoneMaterial+ stands on the shoulders of these projects:
 
-- **[MotoFoldCher / LauncherMaterialPlus](https://github.com/rafyvitto/MotoFoldCher)** by rafyvitto: the base for the theming, Material 3 Expressive components and motion system, color schemes, typography, and both glass design systems. `Material3FrostedEngine.kt` and `LiquidGlassEngine.kt` are ported from it (GPL-3.0).
+- **[MotoFoldCher / LauncherMaterialPlus](https://github.com/rafyvitto/MotoFoldCher)** One of my other apps the base for the theming, Material 3 Expressive components and motion system, color schemes, typography, and both glass design systems. `Material3FrostedEngine.kt` and `LiquidGlassEngine.kt` are ported from it (GPL-3.0).
 - **[QWEA0 / Liquid-Glass-Android](https://github.com/QWEA0/Liquid-Glass-Android)**: the Liquid Glass lens-rim AGSL shader (rounded-rectangle SDF refraction and dispersion) and the gravity-sensor specular light controller. Ported via MotoFoldCher (MIT License).
 - **[Chris Banes / Haze](https://github.com/chrisbanes/haze)**: the real-time backdrop blur (`hazeBlur`) and refractive glass (`hazeGlass`) that power the Frosted and Liquid Glass surfaces (Apache License 2.0).
 - **[marodriguezd / material-3-frosted](https://github.com/marodriguezd/material-3-frosted)**: the Material 3 Frosted design guidelines (translucent blurred chrome with Haze 2 over Material 3 Expressive, accessibility fallbacks) behind the Frosted design system (MIT License).
