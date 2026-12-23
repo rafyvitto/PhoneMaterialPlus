@@ -1,6 +1,5 @@
 package com.rafyvitto.phoneplus.ui.settings
 
-import android.os.Build
 import android.provider.Settings
 import android.telecom.TelecomManager
 import androidx.compose.animation.core.animateDpAsState
@@ -294,14 +293,13 @@ fun SettingsScreen(vm: DialerViewModel, onBack: () -> Unit, onRequestDefaultDial
 
             // ---- About -------------------------------------------------------------------------
             SectionHeader("About")
-            ExpressiveSegmentedRow(index = 0, count = 1) {
-                SettingIcon(Icons.Filled.Info)
-                SettingText(
-                    appName,
-                    "Version ${runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1.0"} · Android ${Build.VERSION.RELEASE}",
-                    Modifier.weight(1f),
-                )
-            }
+            NavRow(
+                0,
+                1,
+                Icons.Filled.Info,
+                "About $appName",
+                "Version ${runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1.0"} · App updates, GitHub & credits",
+            ) { vm.navigate(Route.About) }
         }
     }
 }

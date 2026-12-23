@@ -20,11 +20,18 @@
 
 ## Screenshots
 
-> Contact photos and names have been blurred for privacy.
+> Contact photos, names and phone numbers have been blurred for privacy.
 
 | Material 3 Expressive | Liquid Glass | Material 3 Frosted | Settings |
 |:---:|:---:|:---:|:---:|
 | <img src="docs/screenshots/home-expressive.jpg" width="200" alt="Home, Material 3 Expressive" /> | <img src="docs/screenshots/home-liquid-glass.jpg" width="200" alt="Home, Liquid Glass" /> | <img src="docs/screenshots/home-frosted.jpg" width="200" alt="Home, Material 3 Frosted" /> | <img src="docs/screenshots/settings.jpg" width="200" alt="Settings" /> |
+
+### Incoming calls
+
+| Full screen (home screen, locked or screen off) | Heads-up pop-up (while using another app) |
+|:---:|:---:|
+| <img src="docs/screenshots/incoming-call.jpg" width="240" alt="Full-screen incoming call with the caller's photo in black and white, a pulsing answer button, and Decline and Message buttons" /> | <img src="docs/screenshots/incoming-call-popup.jpg" width="240" alt="Compact incoming-call pop-up with Decline and Answer buttons shown over the home screen" /> |
+| Caller photo in black & white, swipe up to answer or down to decline, plus **Decline** and **Message** (quick replies). | A compact CallStyle notification with **Answer** / **Decline**, so a call doesn't take over the app you're in. |
 
 ## Features
 
@@ -104,6 +111,7 @@
 - Display options: sort contacts by last name, show caller location, black & white caller photo.
 - Calls: blocked numbers, editable quick responses, calling accounts (SIMs, Wi-Fi calling, call forwarding), sounds and vibration, accessibility (TTY, hearing aids, RTT).
 - Dialpad tones and haptics.
+- **About:** developer & GitHub card, credits, and a built-in **update checker**. It looks for newer releases (including alpha pre-releases) on GitHub when you open About, shows the release notes, and downloads the new APK in your browser.
 
 ### Not included (yet)
 Visual voicemail, spam detection / call screening, call recording, nearby-places search and RTT inside the app. Most of these need Google services or system privileges.

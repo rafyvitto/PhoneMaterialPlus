@@ -19,6 +19,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- About: check GitHub Releases for updates and load the developer avatar. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Optional "Usage access": lets incoming calls go full screen when you're on the home screen. -->
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"

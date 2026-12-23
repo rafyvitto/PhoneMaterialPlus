@@ -43,6 +43,7 @@ sealed interface Route {
     data object Settings : Route
     data object BlockedNumbers : Route
     data object QuickResponses : Route
+    data object About : Route
 }
 
 enum class HomeTab { FAVORITES, RECENTS, CONTACTS }

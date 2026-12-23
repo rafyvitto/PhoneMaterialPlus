@@ -38,6 +38,7 @@ import com.rafyvitto.phoneplus.ui.contact.CallHistoryScreen
 import com.rafyvitto.phoneplus.ui.contact.ContactDetailScreen
 import com.rafyvitto.phoneplus.ui.home.HomeScreen
 import com.rafyvitto.phoneplus.ui.search.SearchScreen
+import com.rafyvitto.phoneplus.ui.settings.AboutScreen
 import com.rafyvitto.phoneplus.ui.settings.BlockedNumbersScreen
 import com.rafyvitto.phoneplus.ui.settings.QuickResponsesScreen
 import com.rafyvitto.phoneplus.ui.settings.SettingsScreen
@@ -177,6 +178,7 @@ private fun AppContent(
                 Route.Settings -> SettingsScreen(vm, onBack = back, onRequestDefaultDialer = requestDefaultDialer)
                 Route.BlockedNumbers -> BlockedNumbersScreen(vm, onBack = back)
                 Route.QuickResponses -> QuickResponsesScreen(vm, onBack = back)
+                Route.About -> AboutScreen(onBack = back)
             }
         }
     }
