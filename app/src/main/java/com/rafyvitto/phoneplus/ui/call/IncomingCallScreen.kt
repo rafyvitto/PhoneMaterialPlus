@@ -120,16 +120,68 @@ fun IncomingCallScreen(
 
     val backdropHaze = rememberHazeState()
     val glass = LocalGlass.current
-    Box(
+    // Book-style foldable half-open on a table: caller on the upright half, answer controls on the flat half.
+    val hinge = tabletopHinge()
+    var fold by remember { mutableStateOf<FoldSplit?>(null) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.foundation.layout.BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(CallColors.CallBackground),
+            .background(CallColors.CallBackground)
+            .trackFold(hinge) { fold = it },
     ) {
+        val wide = FoldMath.isWide(maxWidth.value, maxHeight.value)
+        val screenHeightPx = constraints.maxHeight.toFloat()
+        // Split layouts show a smaller avatar with the name instead, so it never sits on the fold.
+        val splitLayout = FoldMath.resolve(fold, wide, screenHeightPx) != null
         Box(Modifier.fillMaxSize().hazeSource(backdropHaze)) {
-            CallerBackdrop(call = call, grayscale = grayscalePhoto)
+            CallerBackdrop(call = call, grayscale = grayscalePhoto, showAvatar = !splitLayout)
         }
 
         CompositionLocalProvider(LocalGlass provides glass.copy(hazeState = backdropHaze)) {
+        // Half-open: split at the hinge; open flat (inner screen) or tablet: same layout, fixed split.
+        val split = FoldMath.resolve(fold, wide, screenHeightPx)
+        if (split != null) {
+            Column(Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(with(density) { split.topPx.toDp() })
+                        .statusBarsPadding()
+                        .padding(horizontal = 24.dp, vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    if (call.photoUri == null) {
+                        ContactAvatar(
+                            name = call.name,
+                            photoUri = null,
+                            size = 104.dp,
+                            shape = M3ExpressivePolygons.Cookie12Sided,
+                        )
+                        Spacer(Modifier.height(16.dp))
+                    }
+                    CallerInfo(call, subtitle, showLocation, otherCall)
+                }
+                Spacer(Modifier.height(with(density) { (split.bottomPx - split.topPx).toDp() }))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .navigationBarsPadding()
+                        .padding(horizontal = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ActionPill(icon = Icons.Filled.CallEnd, label = "Decline", color = CallColors.HangUp) { CallManager.reject(call.id) }
+                    AnswerOrb(
+                        onAnswer = { CallManager.answer(call.id) },
+                        onDecline = { CallManager.reject(call.id) },
+                    )
+                    ActionPill(icon = Icons.Outlined.ChatBubbleOutline, label = "Message", color = CallColors.Message) { showMessages = true }
+                }
+            }
+        } else
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -139,6 +191,41 @@ fun IncomingCallScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(40.dp))
+            CallerInfo(call, subtitle, showLocation, otherCall)
+
+            Spacer(Modifier.weight(1f))
+            AnswerOrb(
+                onAnswer = { CallManager.answer(call.id) },
+                onDecline = { CallManager.reject(call.id) },
+            )
+            Spacer(Modifier.height(36.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                ActionPill(icon = Icons.Filled.CallEnd, label = "Decline", color = CallColors.HangUp) { CallManager.reject(call.id) }
+                ActionPill(icon = Icons.Outlined.ChatBubbleOutline, label = "Message", color = CallColors.Message) { showMessages = true }
+            }
+            Spacer(Modifier.height(28.dp))
+        }
+        }
+    }
+
+    if (showMessages) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(onDismissRequest = { showMessages = false }, sheetState = sheetState) {
+            QuickResponseSheet(
+                responses = quickResponses,
+                onSend = { msg ->
+                    showMessages = false
+                    CallManager.reject(call.id, msg)
+                },
+            )
+        }
+    }
+}
+
+/** Caller name, number, location, screening warning and the "answering holds…" note. */
+@Composable
+private fun CallerInfo(call: CallInfo, subtitle: String, showLocation: Boolean, otherCall: CallInfo?) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = call.title,
                 style = MaterialTheme.typography.headlineLarge,
@@ -181,38 +268,11 @@ fun IncomingCallScreen(
                     )
                 }
             }
-
-            Spacer(Modifier.weight(1f))
-            AnswerOrb(
-                onAnswer = { CallManager.answer(call.id) },
-                onDecline = { CallManager.reject(call.id) },
-            )
-            Spacer(Modifier.height(36.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                ActionPill(icon = Icons.Filled.CallEnd, label = "Decline", color = CallColors.HangUp) { CallManager.reject(call.id) }
-                ActionPill(icon = Icons.Outlined.ChatBubbleOutline, label = "Message", color = CallColors.Message) { showMessages = true }
-            }
-            Spacer(Modifier.height(28.dp))
-        }
-        }
-    }
-
-    if (showMessages) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(onDismissRequest = { showMessages = false }, sheetState = sheetState) {
-            QuickResponseSheet(
-                responses = quickResponses,
-                onSend = { msg ->
-                    showMessages = false
-                    CallManager.reject(call.id, msg)
-                },
-            )
-        }
     }
 }
 
 @Composable
-private fun CallerBackdrop(call: CallInfo, grayscale: Boolean) {
+private fun CallerBackdrop(call: CallInfo, grayscale: Boolean, showAvatar: Boolean = true) {
     if (call.photoUri != null) {
         AsyncImage(
             model = call.photoUri,
@@ -224,7 +284,7 @@ private fun CallerBackdrop(call: CallInfo, grayscale: Boolean) {
     } else {
         // No photo: drifting hue blur with a large M3 Expressive cookie avatar.
         CallHueBackdrop(intensity = 0.30f)
-        Box(
+        if (showAvatar) Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center,
         ) {

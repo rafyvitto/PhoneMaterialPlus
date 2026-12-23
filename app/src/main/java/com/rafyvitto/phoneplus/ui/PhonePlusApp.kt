@@ -1,4 +1,4 @@
-package com.rafyvitto.phoneplus.ui
+﻿package com.rafyvitto.phoneplus.ui
 
 import android.Manifest
 import android.app.role.RoleManager
@@ -17,7 +17,26 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import androidx.window.core.layout.WindowSizeClass
+import com.rafyvitto.phoneplus.ui.components.EmptyState
+import com.rafyvitto.phoneplus.ui.components.LocalHideBackArrow
+import com.rafyvitto.phoneplus.ui.home.HomeDialpad
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -136,13 +155,21 @@ private fun AppContent(
         color = if (glassActive) Color.Transparent else MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
+        // Unfolded foldables and tablets: Home becomes a list pane with a detail pane beside it.
+        // Landscape phones stay single-pane (too short for two useful panes).
+        val adaptive = currentWindowAdaptiveInfoV2()
+        val twoPane = adaptive.windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND) &&
+            adaptive.windowSizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
+        if (vm.twoPane != twoPane) vm.twoPane = twoPane
+
         val current = vm.backStack.last()
         val depth = vm.backStack.size
         var lastDepth by remember { mutableIntStateOf(depth) }
         val forward = depth >= lastDepth
         SideEffect { lastDepth = depth }
+        val inPanes = twoPane && current.isPaneRoute()
         AnimatedContent(
-            targetState = current,
+            targetState = if (inPanes) PANES else current,
             transitionSpec = {
                 if (forward) {
                     (slideInHorizontally(M3ExpressiveMotion.defaultSpatial()) { it / 4 } + fadeIn(M3ExpressiveMotion.defaultEffects()))
@@ -153,34 +180,151 @@ private fun AppContent(
                 }
             },
             label = "nav",
-        ) { route ->
-            val back: () -> Unit = { vm.back() }
-            when (route) {
-                Route.Home -> HomeScreen(
-                    vm = vm,
-                    hasContactsPermission = contactsGranted,
-                    onRequestPermissions = requestMissingPermissions,
-                    onRequestDefaultDialer = requestDefaultDialer,
-                )
-                Route.Search -> SearchScreen(vm, onBack = back, onOpenContact = { vm.navigate(Route.ContactDetail(it)) })
-                is Route.ContactDetail -> ContactDetailScreen(
-                    vm = vm,
-                    contactId = route.contactId,
-                    onBack = back,
-                    onOpenHistory = { vm.navigate(Route.CallHistory(it)) },
-                )
-                is Route.CallHistory -> CallHistoryScreen(
-                    vm = vm,
-                    number = route.number,
-                    onBack = back,
-                    onOpenContact = { vm.navigate(Route.ContactDetail(it)) },
-                )
-                Route.Settings -> SettingsScreen(vm, onBack = back, onRequestDefaultDialer = requestDefaultDialer)
-                Route.BlockedNumbers -> BlockedNumbersScreen(vm, onBack = back)
-                Route.QuickResponses -> QuickResponsesScreen(vm, onBack = back)
-            Route.SpamScreening -> com.rafyvitto.phoneplus.ui.settings.SpamScreeningScreen(vm, onBack = back)
-                Route.About -> AboutScreen(onBack = back)
+        ) { screen ->
+            if (screen == PANES) {
+                TwoPaneHome(vm, glassActive, adaptive) { route ->
+                    RouteScreen(vm, route, contactsGranted, requestMissingPermissions, requestDefaultDialer)
+                }
+            } else {
+                RouteScreen(vm, screen as Route, contactsGranted, requestMissingPermissions, requestDefaultDialer)
             }
         }
+    }
+}
+
+private const val PANES = "panes"
+
+private fun Route.isPaneRoute() = this == Route.Home || this is Route.ContactDetail || this is Route.CallHistory
+
+@Composable
+private fun RouteScreen(
+    vm: DialerViewModel,
+    route: Route,
+    contactsGranted: Boolean,
+    requestMissingPermissions: () -> Unit,
+    requestDefaultDialer: () -> Unit,
+) {
+    val back: () -> Unit = { vm.back() }
+    when (route) {
+        Route.Home -> HomeScreen(
+            vm = vm,
+            hasContactsPermission = contactsGranted,
+            onRequestPermissions = requestMissingPermissions,
+            onRequestDefaultDialer = requestDefaultDialer,
+        )
+        Route.Search -> SearchScreen(vm, onBack = back, onOpenContact = { vm.openDetail(Route.ContactDetail(it)) })
+        is Route.ContactDetail -> ContactDetailScreen(
+            vm = vm,
+            contactId = route.contactId,
+            onBack = back,
+            onOpenHistory = { vm.navigate(Route.CallHistory(it)) },
+        )
+        is Route.CallHistory -> CallHistoryScreen(
+            vm = vm,
+            number = route.number,
+            onBack = back,
+            onOpenContact = { vm.navigate(Route.ContactDetail(it)) },
+        )
+        Route.Settings -> SettingsScreen(vm, onBack = back, onRequestDefaultDialer = requestDefaultDialer)
+        Route.BlockedNumbers -> BlockedNumbersScreen(vm, onBack = back)
+        Route.QuickResponses -> QuickResponsesScreen(vm, onBack = back)
+        Route.SpamScreening -> com.rafyvitto.phoneplus.ui.settings.SpamScreeningScreen(vm, onBack = back)
+        Route.About -> AboutScreen(onBack = back)
+    }
+}
+
+/**
+ * Unfolded layout: Home (with its nav rail or glass bar) as the list pane, and a detail pane on
+ * the right showing the selected contact / call history, the dialpad, or a hint. On a half-open
+ * book-style foldable the split follows the hinge so nothing sits in the crease.
+ */
+@Composable
+private fun TwoPaneHome(
+    vm: DialerViewModel,
+    glassActive: Boolean,
+    adaptive: androidx.compose.material3.adaptive.WindowAdaptiveInfo,
+    routeScreen: @Composable (Route) -> Unit,
+) {
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val total = maxWidth
+        val hinge = adaptive.windowPosture.hingeList.firstOrNull { it.isVertical && (it.isSeparating || it.isOccluding) }
+        val split = TwoPaneMath.split(
+            totalDp = total.value,
+            railDp = if (glassActive) 0f else 80f,
+            hingeStartDp = hinge?.let { with(density) { it.bounds.left.toDp().value } },
+            hingeEndDp = hinge?.let { with(density) { it.bounds.right.toDp().value } },
+        )
+        Row(Modifier.fillMaxSize()) {
+            Box(Modifier.width(split.listDp.dp).fillMaxHeight()) {
+                routeScreen(Route.Home)
+            }
+            if (split.gapDp > 0f) {
+                Spacer(Modifier.width(split.gapDp.dp))
+            } else {
+                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+            }
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                val top = vm.backStack.last()
+                val paneKey: Any = when {
+                    top != Route.Home -> top
+                    vm.dialpadOpen -> DETAIL_DIALPAD
+                    else -> DETAIL_EMPTY
+                }
+                AnimatedContent(
+                    targetState = paneKey,
+                    transitionSpec = {
+                        (fadeIn(M3ExpressiveMotion.defaultEffects()) + slideInHorizontally(M3ExpressiveMotion.defaultSpatial()) { it / 8 })
+                            .togetherWith(fadeOut(M3ExpressiveMotion.fastEffects()))
+                    },
+                    label = "detailPane",
+                ) { key ->
+                    when (key) {
+                        is Route -> {
+                            // The first page beside the list needs no back arrow; deeper pages keep it.
+                            val first = vm.backStack.indexOf(key) <= 1
+                            CompositionLocalProvider(LocalHideBackArrow provides first) { routeScreen(key) }
+                        }
+                        DETAIL_DIALPAD -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                            HomeDialpad(vm, Modifier.widthIn(max = 520.dp))
+                        }
+                        else -> Box(
+                            Modifier.fillMaxSize().statusBarsPadding().padding(24.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            EmptyState(
+                                icon = Icons.Filled.TouchApp,
+                                title = "Nothing selected",
+                                message = "Pick a call or contact to see it here, or open the dialpad.",
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private const val DETAIL_DIALPAD = "dialpad"
+private const val DETAIL_EMPTY = "empty"
+
+/** Pane widths for the two-pane layout (pure, unit-tested). */
+internal object TwoPaneMath {
+    data class Split(val listDp: Float, val gapDp: Float)
+
+    /**
+     * List pane width. A separating/occluding vertical hinge wins (list ends at the hinge, the
+     * detail starts after it). Otherwise the content areas are balanced: the list pane also holds
+     * the nav rail, so it gets half the rail extra, clamped to a sensible list width.
+     */
+    fun split(totalDp: Float, railDp: Float, hingeStartDp: Float?, hingeEndDp: Float?): Split {
+        if (hingeStartDp != null && hingeEndDp != null && hingeStartDp > 0f && hingeEndDp < totalDp) {
+            return Split(hingeStartDp, (hingeEndDp - hingeStartDp).coerceAtLeast(0f))
+        }
+        val balanced = (totalDp + railDp) / 2f
+        val minList = 280f + railDp
+        val maxList = minOf(560f + railDp, totalDp - 280f)
+        val list = if (maxList <= minList) totalDp / 2f else balanced.coerceIn(minList, maxList)
+        return Split(list, 0f)
     }
 }

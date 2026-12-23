@@ -70,6 +70,32 @@ class DialerViewModel(app: Application) : AndroidViewModel(app) {
         backStack.add(route)
     }
 
+    /**
+     * True on wide windows (unfolded foldables, tablets) where Home shows a list pane with a
+     * detail pane beside it. Set by the UI from the current window size.
+     */
+    var twoPane by mutableStateOf(false)
+
+    /**
+     * Opens a contact or call history. In two-pane mode it replaces whatever is in the detail
+     * pane (and closes the dialpad there); on phones it pushes a new screen as before.
+     */
+    fun openDetail(route: Route) {
+        if (!twoPane) {
+            navigate(route)
+            return
+        }
+        dialpadOpen = false
+        backStack.retainAll { it == Route.Home }
+        if (backStack.isEmpty()) backStack.add(Route.Home)
+        backStack.add(route)
+    }
+
+    /** Opens the dialpad; in two-pane mode this also clears the detail pane so the dialpad shows there. */
+    fun showDialpad() {
+        if (twoPane) openDialpad() else dialpadOpen = true
+    }
+
     fun back(): Boolean {
         if (dialpadOpen && backStack.last() == Route.Home) {
             dialpadOpen = false

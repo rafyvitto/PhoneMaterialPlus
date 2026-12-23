@@ -40,6 +40,12 @@ import com.rafyvitto.phoneplus.ui.theme.ExpressiveButtonVariant
 import com.rafyvitto.phoneplus.ui.theme.ExpressiveHeroBadge
 import com.rafyvitto.phoneplus.ui.theme.M3ExpressivePolygons
 
+/**
+ * True for the first page in the detail pane of the two-pane (unfolded) layout. The list stays
+ * visible beside it, so [PageScaffold] hides its back arrow there.
+ */
+val LocalHideBackArrow = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 /** Secondary page with an M3 Expressive large flexible top app bar that collapses on scroll. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -60,8 +66,10 @@ fun PageScaffold(
                 title = { Text(title, fontWeight = FontWeight.Bold) },
                 subtitle = subtitle?.let { { Text(it) } },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    if (!LocalHideBackArrow.current) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        }
                     }
                 },
                 actions = actions,

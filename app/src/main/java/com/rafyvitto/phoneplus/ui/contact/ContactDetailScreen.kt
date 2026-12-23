@@ -142,19 +142,23 @@ fun ContactDetailScreen(
                         shape = M3ExpressivePolygons.Cookie12Sided,
                     )
                     Spacer(Modifier.height(20.dp))
+                    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    // Narrow detail pane (unfolded foldable): icon above label so "Video" keeps its label.
+                    val stacked = maxWidth < 340.dp
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (stacked) 8.dp else 10.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        HeroAction(Icons.Filled.Call, "Call", ExpressiveButtonVariant.FILLED, enabled = primary != null, modifier = Modifier.weight(1f)) {
+                        HeroAction(Icons.Filled.Call, "Call", ExpressiveButtonVariant.FILLED, enabled = primary != null, stacked = stacked, modifier = Modifier.weight(1f)) {
                             primary?.let { vm.call(it.number) }
                         }
-                        HeroAction(Icons.AutoMirrored.Filled.Message, "Text", enabled = primary != null, modifier = Modifier.weight(1f)) {
+                        HeroAction(Icons.AutoMirrored.Filled.Message, "Text", enabled = primary != null, stacked = stacked, modifier = Modifier.weight(1f)) {
                             primary?.let { PhoneIntents.sendSms(context, it.number) }
                         }
-                        HeroAction(Icons.Filled.Videocam, "Video", enabled = primary != null, modifier = Modifier.weight(1f)) {
+                        HeroAction(Icons.Filled.Videocam, "Video", enabled = primary != null, stacked = stacked, modifier = Modifier.weight(1f)) {
                             primary?.let { PhoneIntents.videoCall(context, it.number) }
                         }
+                    }
                     }
                 }
             }
@@ -229,11 +233,28 @@ private fun HeroAction(
     label: String,
     variant: ExpressiveButtonVariant = ExpressiveButtonVariant.TONAL,
     enabled: Boolean = true,
+    stacked: Boolean = false,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     // Three of these share one row, so keep the padding tight and the label on one line
     // (a long label like "Video" used to wrap into "Vide/o").
+    if (stacked) {
+        ExpressiveButton(
+            onClick = onClick,
+            variant = variant,
+            size = ExpressiveButtonSize.L,
+            enabled = enabled,
+            horizontalPadding = 4.dp,
+            modifier = modifier,
+        ) {
+            androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+                Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+            }
+        }
+        return
+    }
     ExpressiveButton(
         onClick = onClick,
         variant = variant,

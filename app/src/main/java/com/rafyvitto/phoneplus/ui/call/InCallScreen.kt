@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,6 +35,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -79,6 +81,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -178,143 +181,252 @@ fun InCallScreen(
     val callHaze = rememberHazeState()
     val glass = LocalGlass.current
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    // Book-style foldable half-open on a table: caller on the upright half, controls on the flat half.
+    val hinge = tabletopHinge()
+    var fold by remember { mutableStateOf<FoldSplit?>(null) }
+    val density = LocalDensity.current
+    val panelState = when {
+        call.state == CallState.SELECT_ACCOUNT -> Panel.ACCOUNTS
+        showDialpad -> Panel.DIALPAD
+        showRtt && transcript != null && (call.rttActive || transcript.lines.isNotEmpty()) -> Panel.RTT
+        else -> Panel.CONTROLS
+    }
+
+    val header: @Composable () -> Unit = {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            // Header: status · number · location
+            Text(
+                text = statusText(call),
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (call.state == CallState.HOLDING) MaterialTheme.colorScheme.tertiary else CallColors.CallSecondaryText,
+            )
+            Spacer(Modifier.height(8.dp))
+            AnimatedContent(
+                targetState = showDialpad && dtmfDigits.isNotEmpty(),
+                label = "header",
+            ) { typing ->
+                Text(
+                    text = if (typing) dtmfDigits else headerNumber(call),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 28.sp,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.StartEllipsis,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            val meta = listOfNotNull(call.location?.takeIf { showLocation }, call.accountLabel).joinToString(" · ")
+            if (meta.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Text(meta, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.86f))
+            }
+        }
+    }
+
+    val rttChip: @Composable (Modifier) -> Unit = { modifier ->
+        val rttChipLabel = when {
+            call.rttActive || (transcript?.lines?.isNotEmpty() == true) -> "Show RTT"
+            call.rttAvailable -> "Switch to RTT"
+            else -> null
+        }
+        if (rttChipLabel != null) {
+            RttChip(
+                label = rttChipLabel,
+                onClick = { if (call.rttActive || transcript != null) showRtt = true else CallManager.requestRtt(call.id) },
+                modifier = modifier,
+            )
+        }
+    }
+
+    val conferenceButton: @Composable (Modifier) -> Unit = { modifier ->
+        if (call.isConference && children.isNotEmpty()) {
+            TextButton(onClick = { showConference = true }, modifier = modifier) {
+                Icon(Icons.Filled.Groups, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Text("  Manage conference (${children.size})", color = Color.White)
+            }
+        }
+    }
+
+    val controlsGrid: @Composable () -> Unit = {
+        ControlsGrid(
+            call = call,
+            audio = audio,
+            hasHeldCall = heldCall != null,
+            onKeypad = { showDialpad = true },
+            onAudio = { if (audio.bluetoothAvailable) showRoutes = true else CallManager.toggleSpeaker() },
+            onAddCall = {
+                val launch = {
+                    context.startActivity(
+                        Intent(context, MainActivity::class.java)
+                            .putExtra(MainActivity.EXTRA_ADD_CALL, true)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
+                if (activity != null) activity.requestUnlock(launch) else launch()
+            },
+        )
+    }
+
+    // The switchable middle area (controls, keypad, RTT, SIM picker). In tabletop the contact row
+    // moves to the upper half, so the controls panel there is just the grid.
+    val panelContent: @Composable (Panel, Boolean) -> Unit = { panel, tabletop ->
+        when (panel) {
+            Panel.ACCOUNTS -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) { AccountPicker(call) }
+            Panel.RTT -> RttPanel(call = call, transcript = transcript ?: RttTranscript(), onHide = { showRtt = false })
+            Panel.DIALPAD -> Column(
+                Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = if (tabletop) Arrangement.Center else Arrangement.Bottom,
+            ) {
+                Box(Modifier.widthIn(max = 420.dp)) {
+                    Dialpad(
+                        onKeyDown = { digit ->
+                            dtmfDigits += digit
+                            CallManager.playDtmf(call.id, digit)
+                        },
+                        onKeyUp = { CallManager.stopDtmf(call.id) },
+                        keyHeight = if (tabletop) 44.dp else 60.dp,
+                        keyColor = CallColors.CallButton,
+                        pressedKeyColor = Color.White.copy(alpha = 0.28f),
+                        contentColor = Color.White,
+                        secondaryContentColor = CallColors.CallSecondaryText,
+                        showVoicemailHint = false,
+                    )
+                }
+                TextButton(onClick = { showDialpad = false }, modifier = Modifier.padding(vertical = if (tabletop) 0.dp else 8.dp)) {
+                    Text("Hide keypad", color = Color.White)
+                }
+            }
+            Panel.CONTROLS -> if (tabletop) {
+                Column(
+                    Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Box(Modifier.widthIn(max = 380.dp)) { controlsGrid() }
+                }
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    Spacer(Modifier.weight(1f))
+                    ContactRow(call)
+                    rttChip(Modifier.padding(start = InCallSpec.ColumnInset, top = 14.dp))
+                    if (call.isConference && children.isNotEmpty()) {
+                        // TextButton has its own 12dp inner padding, so no extra start inset (a negative one crashes).
+                        conferenceButton(Modifier.padding(top = 8.dp))
+                        Spacer(Modifier.height(24.dp))
+                    } else {
+                        Spacer(Modifier.height(64.dp))
+                    }
+                    controlsGrid()
+                    Spacer(Modifier.weight(0.55f))
+                }
+            }
+        }
+    }
+
+    val panelArea: @Composable (Modifier, Boolean) -> Unit = { modifier, tabletop ->
+        AnimatedContent(
+            targetState = panelState,
+            transitionSpec = {
+                (fadeIn(M3ExpressiveMotion.defaultEffects()) + slideInVertically(M3ExpressiveMotion.defaultSpatial()) { it / 8 })
+                    .togetherWith(fadeOut(M3ExpressiveMotion.fastEffects()) + slideOutVertically(M3ExpressiveMotion.fastSpatial()) { it / 8 })
+            },
+            modifier = modifier,
+            label = "panel",
+        ) { panel -> panelContent(panel, tabletop) }
+    }
+
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .trackFold(hinge) { fold = it },
+    ) {
+        val wide = FoldMath.isWide(maxWidth.value, maxHeight.value)
+        val screenHeightPx = constraints.maxHeight.toFloat()
         CallHueBackdrop(Modifier.hazeSource(callHaze))
 
         CompositionLocalProvider(LocalGlass provides glass.copy(hazeState = callHaze)) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .imePadding() // RTT keyboard
-                    .padding(horizontal = InCallSpec.SidePadding),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                if (heldCall != null) {
-                    HeldCallBanner(heldCall) { CallManager.swap(call.id) }
-                }
-                Spacer(Modifier.height(if (heldCall != null) 16.dp else 40.dp))
-
-                // Header: status · number · location
-                Text(
-                    text = statusText(call),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (call.state == CallState.HOLDING) MaterialTheme.colorScheme.tertiary else CallColors.CallSecondaryText,
-                )
-                Spacer(Modifier.height(8.dp))
-                AnimatedContent(
-                    targetState = showDialpad && dtmfDigits.isNotEmpty(),
-                    label = "header",
-                ) { typing ->
-                    Text(
-                        text = if (typing) dtmfDigits else headerNumber(call),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Normal,
-                        fontSize = 28.sp,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.StartEllipsis,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-                val meta = listOfNotNull(call.location?.takeIf { showLocation }, call.accountLabel).joinToString(" · ")
-                if (meta.isNotEmpty()) {
-                    Spacer(Modifier.height(10.dp))
-                    Text(meta, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.86f))
-                }
-
-                AnimatedContent(
-                    targetState = when {
-                        call.state == CallState.SELECT_ACCOUNT -> Panel.ACCOUNTS
-                        showDialpad -> Panel.DIALPAD
-                        showRtt && transcript != null && (call.rttActive || transcript.lines.isNotEmpty()) -> Panel.RTT
-                        else -> Panel.CONTROLS
-                    },
-                    transitionSpec = {
-                        (fadeIn(M3ExpressiveMotion.defaultEffects()) + slideInVertically(M3ExpressiveMotion.defaultSpatial()) { it / 8 })
-                            .togetherWith(fadeOut(M3ExpressiveMotion.fastEffects()) + slideOutVertically(M3ExpressiveMotion.fastSpatial()) { it / 8 })
-                    },
-                    modifier = Modifier.weight(1f),
-                    label = "panel",
-                ) { panel ->
-                    when (panel) {
-                        Panel.ACCOUNTS -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) { AccountPicker(call) }
-                        Panel.RTT -> RttPanel(call = call, transcript = transcript ?: RttTranscript(), onHide = { showRtt = false })
-                        Panel.DIALPAD -> Column(
-                            Modifier.fillMaxSize(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Bottom,
-                        ) {
-                            Dialpad(
-                                onKeyDown = { digit ->
-                                    dtmfDigits += digit
-                                    CallManager.playDtmf(call.id, digit)
-                                },
-                                onKeyUp = { CallManager.stopDtmf(call.id) },
-                                keyHeight = 60.dp,
-                                keyColor = CallColors.CallButton,
-                                pressedKeyColor = Color.White.copy(alpha = 0.28f),
-                                contentColor = Color.White,
-                                secondaryContentColor = CallColors.CallSecondaryText,
-                                showVoicemailHint = false,
-                            )
-                            TextButton(onClick = { showDialpad = false }, modifier = Modifier.padding(top = 8.dp, bottom = 8.dp)) {
-                                Text("Hide keypad", color = Color.White)
+            // Half-open: split at the hinge. Open flat (inner screen) or tablet: same layout at a
+            // fixed split, so the controls stay a compact group instead of spanning the screen.
+            val split = FoldMath.resolve(fold, wide, screenHeightPx)
+            if (split != null) {
+                Column(Modifier.fillMaxSize()) {
+                    // Upper (upright) half: who you're talking to.
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(with(density) { split.topPx.toDp() })
+                            .statusBarsPadding()
+                            .padding(horizontal = InCallSpec.SidePadding, vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        if (heldCall != null) {
+                            HeldCallBanner(heldCall) { CallManager.swap(call.id) }
+                            Spacer(Modifier.height(12.dp))
+                        }
+                        header()
+                        if (panelState == Panel.CONTROLS || panelState == Panel.DIALPAD) {
+                            Spacer(Modifier.height(20.dp))
+                            // Same left edge as the button grid below (mockup alignment).
+                            Column(Modifier.widthIn(max = 380.dp)) {
+                                ContactRow(call)
+                                rttChip(Modifier.padding(start = InCallSpec.ColumnInset, top = 12.dp))
+                                conferenceButton(Modifier.padding(top = 4.dp))
                             }
                         }
-                        Panel.CONTROLS -> Column(Modifier.fillMaxSize()) {
-                            Spacer(Modifier.weight(1f))
-                            ContactRow(call)
-                            val rttChipLabel = when {
-                                call.rttActive || (transcript?.lines?.isNotEmpty() == true) -> "Show RTT"
-                                call.rttAvailable -> "Switch to RTT"
-                                else -> null
-                            }
-                            if (rttChipLabel != null) {
-                                RttChip(
-                                    label = rttChipLabel,
-                                    onClick = { if (call.rttActive || transcript != null) showRtt = true else CallManager.requestRtt(call.id) },
-                                    modifier = Modifier.padding(start = InCallSpec.ColumnInset, top = 14.dp),
-                                )
-                            }
-                            if (call.isConference && children.isNotEmpty()) {
-                                TextButton(
-                                    onClick = { showConference = true },
-                                    modifier = Modifier.padding(start = InCallSpec.ColumnInset - 12.dp, top = 8.dp),
-                                ) {
-                                    Icon(Icons.Filled.Groups, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                                    Text("  Manage conference (${children.size})", color = Color.White)
-                                }
-                                Spacer(Modifier.height(24.dp))
-                            } else {
-                                Spacer(Modifier.height(64.dp))
-                            }
-                            ControlsGrid(
-                                call = call,
-                                audio = audio,
-                                hasHeldCall = heldCall != null,
-                                onKeypad = { showDialpad = true },
-                                onAudio = { if (audio.bluetoothAvailable) showRoutes = true else CallManager.toggleSpeaker() },
-                                onAddCall = {
-                                    val launch = {
-                                        context.startActivity(
-                                            Intent(context, MainActivity::class.java)
-                                                .putExtra(MainActivity.EXTRA_ADD_CALL, true)
-                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                        )
-                                    }
-                                    if (activity != null) activity.requestUnlock(launch) else launch()
-                                },
-                            )
-                            Spacer(Modifier.weight(0.55f))
+                    }
+                    // Nothing goes in the crease.
+                    Spacer(Modifier.height(with(density) { (split.bottomPx - split.topPx).toDp() }))
+                    // Lower half: the controls, with hang-up centered below them when there's room
+                    // (open flat) or beside them when the half is short (tabletop).
+                    val lowerDp = with(density) { (screenHeightPx - split.bottomPx).toDp() }.value
+                    val lowerModifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .padding(horizontal = InCallSpec.SidePadding, vertical = 12.dp)
+                    if (FoldMath.hangUpBeside(lowerDp)) {
+                        Row(
+                            modifier = lowerModifier,
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            panelArea(Modifier.widthIn(max = 440.dp).weight(1f, fill = false).fillMaxHeight(), true)
+                            Spacer(Modifier.width(40.dp))
+                            HangUpButton(onClick = { CallManager.hangup(call.id) })
+                        }
+                    } else {
+                        Column(modifier = lowerModifier, horizontalAlignment = Alignment.CenterHorizontally) {
+                            panelArea(Modifier.widthIn(max = 440.dp).weight(1f), true)
+                            Spacer(Modifier.height(16.dp))
+                            HangUpButton(onClick = { CallManager.hangup(call.id) })
+                            Spacer(Modifier.height(24.dp))
                         }
                     }
                 }
-
-                Spacer(Modifier.height(16.dp))
-                HangUpButton(onClick = { CallManager.hangup(call.id) })
-                Spacer(Modifier.height(40.dp))
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .imePadding() // RTT keyboard
+                        .padding(horizontal = InCallSpec.SidePadding),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (heldCall != null) {
+                        HeldCallBanner(heldCall) { CallManager.swap(call.id) }
+                    }
+                    Spacer(Modifier.height(if (heldCall != null) 16.dp else 40.dp))
+                    header()
+                    panelArea(Modifier.weight(1f), false)
+                    Spacer(Modifier.height(16.dp))
+                    HangUpButton(onClick = { CallManager.hangup(call.id) })
+                    Spacer(Modifier.height(40.dp))
+                }
             }
         }
     }

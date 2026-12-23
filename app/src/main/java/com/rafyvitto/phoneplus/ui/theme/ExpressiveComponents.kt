@@ -13,6 +13,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -241,10 +242,12 @@ fun <T> ExpressiveConnectedButtonGroup(
     val haptics = LocalHapticFeedback.current
     val glass = LocalGlass.current
     var pressedIndex by remember { mutableIntStateOf(-1) }
+    BoxWithConstraints(modifier.fillMaxWidth().height(height)) {
+    // Narrow containers (e.g. the list pane on an unfolded foldable): drop the icons first so
+    // labels like "Contacts" never get cut off. The selected segment keeps its icon if it fits.
+    val perItem = maxWidth / items.size
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(height),
+        modifier = Modifier.fillMaxSize(),
         horizontalArrangement = Arrangement.spacedBy(ExpressiveShapeMath.CONNECTED_GROUP_GAP_DP.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -319,7 +322,7 @@ fun <T> ExpressiveConnectedButtonGroup(
                 contentAlignment = Alignment.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (item.icon != null) {
+                    if (item.icon != null && (perItem >= 108.dp || (checked && perItem >= 92.dp))) {
                         Icon(item.icon, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
                     }
                     Text(
@@ -333,6 +336,7 @@ fun <T> ExpressiveConnectedButtonGroup(
                 }
             }
         }
+    }
     }
 }
 

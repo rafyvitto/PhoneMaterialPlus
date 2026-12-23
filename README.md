@@ -130,6 +130,12 @@ Settings → Spam & call screening. Every rule is off by default (all calls ring
 - **Expressive motion:** spring-based animations, shape-morphing buttons and haptic feedback throughout.
 - Adaptive layout, with a navigation rail on tablets and unfolded foldables.
 
+### Foldables & tablets
+- **Two panes when unfolded:** the lists stay on the left; tapping a call, contact or favorite opens its details on the right instead of a new screen.
+- **Dialpad beside your lists:** on the wide screen the dialpad opens in the right pane, so recents stay visible while you type.
+- **Tabletop mode:** with a book-style foldable half-open on a table, the call screen splits at the fold. The caller and timer are on the upright half; the controls and hang-up button are on the flat half. Incoming calls split the same way.
+- The layout follows the hinge, so nothing sits in the crease. Folded phones keep the normal layout.
+
 ### Settings
 - Setup shortcuts for the default phone app, full-screen calls on the home screen (Usage access) and the glass call pop-up (Display over other apps). Each one disappears once it's granted.
 - Appearance (theme, design system, bar shape, accent color, color style).

@@ -87,6 +87,10 @@ fun RecentsTab(
     voicemail: VoicemailState = VoicemailState(),
     onOpenVoicemail: () -> Unit = {},
     onCallVoicemail: () -> Unit = {},
+    /** Two-pane mode: tapping a row opens its details beside the list instead of expanding it. */
+    twoPane: Boolean = false,
+    isSelected: (RecentGroup) -> Boolean = { false },
+    onOpenDetail: (RecentGroup) -> Unit = {},
 ) {
     LaunchedEffect(Unit) { onVisible() }
     val filtered = remember(groups, filter) {
@@ -142,8 +146,12 @@ fun RecentsTab(
                     group = group,
                     index = i,
                     count = items.size,
-                    expanded = expandedKey == group.key,
-                    onToggle = { expandedKey = if (expandedKey == group.key) null else group.key },
+                    selected = if (twoPane) isSelected(group) else expandedKey == group.key,
+                    expanded = !twoPane && expandedKey == group.key,
+                    onToggle = {
+                        if (twoPane) onOpenDetail(group)
+                        else expandedKey = if (expandedKey == group.key) null else group.key
+                    },
                     canBlock = canBlock,
                     blocked = isBlocked(group.number),
                     onCall = onCall,
@@ -206,6 +214,7 @@ private fun RecentRow(
     group: RecentGroup,
     index: Int,
     count: Int,
+    selected: Boolean,
     expanded: Boolean,
     onToggle: () -> Unit,
     canBlock: Boolean,
@@ -227,7 +236,7 @@ private fun RecentRow(
         ExpressiveSegmentedRow(
             index = index,
             count = count,
-            selected = expanded,
+            selected = selected,
             onClick = onToggle,
             onLongClick = { menu = true },
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),

@@ -187,10 +187,10 @@ fun HomeScreen(
                         exit = scaleOut(M3ExpressiveMotion.fastSpatial()) + fadeOut(),
                     ) {
                         if (glass.active) {
-                            GlassDialpadFab(onClick = { vm.dialpadOpen = true })
+                            GlassDialpadFab(onClick = { vm.showDialpad() })
                         } else {
                             MediumFloatingActionButton(
-                                onClick = { vm.dialpadOpen = true },
+                                onClick = { vm.showDialpad() },
                                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                             ) {
@@ -228,7 +228,7 @@ fun HomeScreen(
                             frequents = frequents,
                             contentPadding = padding,
                             onCall = vm::call,
-                            onOpenContact = { vm.navigate(Route.ContactDetail(it)) },
+                            onOpenContact = { vm.openDetail(Route.ContactDetail(it)) },
                             onBrowseContacts = { selectTab(HomeTab.CONTACTS) },
                         )
                         HomeTab.RECENTS -> RecentsTab(
@@ -239,8 +239,8 @@ fun HomeScreen(
                             canBlock = isDefault && vm.canBlock(),
                             isBlocked = vm::isBlocked,
                             onCall = vm::call,
-                            onOpenContact = { vm.navigate(Route.ContactDetail(it)) },
-                            onOpenHistory = { vm.navigate(Route.CallHistory(it)) },
+                            onOpenContact = { vm.openDetail(Route.ContactDetail(it)) },
+                            onOpenHistory = { vm.openDetail(Route.CallHistory(it)) },
                             onEditBeforeCall = { vm.openDialpad(it) },
                             onBlock = { vm.block(it) },
                             onUnblock = { vm.unblock(it) },
@@ -249,6 +249,18 @@ fun HomeScreen(
                             voicemail = voicemail,
                             onOpenVoicemail = { selectTab(HomeTab.VOICEMAIL) },
                             onCallVoicemail = { vm.callVoicemail(null) },
+                            twoPane = vm.twoPane,
+                            isSelected = { g ->
+                                when (val d = vm.backStack.lastOrNull()) {
+                                    is Route.ContactDetail -> g.contactId == d.contactId
+                                    is Route.CallHistory -> g.contactId == null && g.number == d.number
+                                    else -> false
+                                }
+                            },
+                            onOpenDetail = { g ->
+                                val id = g.contactId
+                                vm.openDetail(if (id != null) Route.ContactDetail(id) else Route.CallHistory(g.number))
+                            },
                         )
                         HomeTab.VOICEMAIL -> com.rafyvitto.phoneplus.ui.voicemail.VoicemailTab(
                             vm = vm,
@@ -259,15 +271,15 @@ fun HomeScreen(
                             contentPadding = padding,
                             hasPermission = hasContactsPermission,
                             onRequestPermission = onRequestPermissions,
-                            onOpenContact = { vm.navigate(Route.ContactDetail(it)) },
+                            onOpenContact = { vm.openDetail(Route.ContactDetail(it)) },
                         )
                     }
                     }
                 }
             }
 
-            // Scrim + dialpad panel
-            AnimatedVisibility(visible = vm.dialpadOpen, enter = fadeIn(), exit = fadeOut()) {
+            // Scrim + dialpad panel (phones). In two-pane mode the dialpad lives in the detail pane.
+            AnimatedVisibility(visible = vm.dialpadOpen && !vm.twoPane, enter = fadeIn(), exit = fadeOut()) {
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -279,27 +291,12 @@ fun HomeScreen(
                 )
             }
             AnimatedVisibility(
-                visible = vm.dialpadOpen,
+                visible = vm.dialpadOpen && !vm.twoPane,
                 enter = slideInVertically(M3ExpressiveMotion.defaultSpatial()) { it },
                 exit = slideOutVertically(M3ExpressiveMotion.fastSpatial()) { it },
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
-                val suggestions = remember(vm.dialNumber, contacts) {
-                    if (vm.dialNumber.length >= 2) vm.search(vm.dialNumber, t9 = true) else emptyList()
-                }
-                val lastDialed = remember(recents) {
-                    recents.firstOrNull { g -> g.latest.type == com.rafyvitto.phoneplus.data.CallType.OUTGOING }?.number
-                }
-                DialpadPanel(
-                    number = vm.dialNumber,
-                    onNumberChange = { vm.dialNumber = it },
-                    suggestions = suggestions,
-                    lastDialed = lastDialed,
-                    tones = settings.dialpadTones,
-                    haptics = settings.dialpadHaptics,
-                    onCall = vm::call,
-                    onHide = { vm.dialpadOpen = false },
-                )
+                HomeDialpad(vm)
             }
         }
     }
@@ -318,6 +315,34 @@ fun HomeScreen(
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
         )
     }
+}
+
+/**
+ * The dialpad with T9 suggestions and redial. Phones show it as a bottom panel over Home; on
+ * unfolded foldables and tablets it fills the detail pane next to the lists.
+ */
+@Composable
+fun HomeDialpad(vm: DialerViewModel, modifier: Modifier = Modifier) {
+    val contacts by vm.contacts.collectAsStateWithLifecycle()
+    val recents by vm.recents.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val suggestions = remember(vm.dialNumber, contacts) {
+        if (vm.dialNumber.length >= 2) vm.search(vm.dialNumber, t9 = true) else emptyList()
+    }
+    val lastDialed = remember(recents) {
+        recents.firstOrNull { g -> g.latest.type == com.rafyvitto.phoneplus.data.CallType.OUTGOING }?.number
+    }
+    DialpadPanel(
+        number = vm.dialNumber,
+        onNumberChange = { vm.dialNumber = it },
+        suggestions = suggestions,
+        lastDialed = lastDialed,
+        tones = settings.dialpadTones,
+        haptics = settings.dialpadHaptics,
+        onCall = vm::call,
+        onHide = { vm.dialpadOpen = false },
+        modifier = modifier,
+    )
 }
 
 @Composable
