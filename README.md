@@ -49,6 +49,13 @@
 | <img src="docs/screenshots/foldable-in-call-open.jpg" width="240" alt="In-call screen on an unfolded inner screen: caller details on top, a compact 3 by 2 grid of call controls with the hang-up button centered below" /> | <img src="docs/screenshots/foldable-incoming-open.jpg" width="240" alt="Incoming call on an unfolded inner screen: avatar and caller name on top, Decline, Answer and Message in one row below" /> | <img src="docs/screenshots/foldable-in-call-tabletop.jpg" width="310" alt="In-call screen in the half-open layout: caller on the upper half, call controls with the hang-up button beside them on the lower half" /> |
 | Caller on top, controls as a compact group with hang-up centered below, instead of the phone layout stretched across the screen. | Caller on top; **Decline**, the answer button and **Message** in one row. | Caller on the upright half, controls on the flat half with hang-up beside them. On the phone the split follows the hinge. |
 
+On the unfolded inner screen the app shows two panes: the list on the left and the selected contact on the right. These are real screenshots, with contact photos, names and numbers blurred.
+
+| Recents + contact details | Favorites + contact details |
+|:---:|:---:|
+| <img src="docs/screenshots/foldable-two-pane-recents.jpg" width="400" alt="Two-pane layout on an unfolded foldable: Recents list on the left, the selected contact's details with Call, Text and Video on the right" /> | <img src="docs/screenshots/foldable-two-pane-favorites.jpg" width="400" alt="Two-pane layout on an unfolded foldable: Favorites grid on the left, the selected contact's details and recent calls on the right" /> |
+| Tap a call to open the contact beside the list. The selected row stays highlighted. | Favorites, Contacts and search open details in the right pane too. |
+
 ## Features
 
 ### Phone app basics
