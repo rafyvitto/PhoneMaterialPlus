@@ -107,8 +107,9 @@ class CallLogRepository(private val context: Context) {
         runCatching { resolver.delete(CallLog.Calls.CONTENT_URI, null, null) }
     }
 
-    /** Marks missed calls as seen and dismisses the system missed-call notification. */
+    /** Marks missed calls as seen and dismisses the missed-call notification (ours and Telecom's). */
     suspend fun markMissedAsRead() = withContext(Dispatchers.IO) {
+        com.rafyvitto.phoneplus.telecom.MissedCallNotifier.cancel(context)
         runCatching {
             val values = ContentValues().apply {
                 put(CallLog.Calls.NEW, 0)

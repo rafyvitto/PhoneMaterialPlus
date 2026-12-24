@@ -24,8 +24,8 @@ android {
         applicationId = "com.rafyvitto.phoneplus"
         minSdk = 26
         targetSdk = 37
-        versionCode = 6
-        versionName = "0.1.5-alpha"
+        versionCode = 7
+        versionName = "0.1.6-alpha"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

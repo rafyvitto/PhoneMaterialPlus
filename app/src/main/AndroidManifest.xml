@@ -126,6 +126,20 @@
                 <action android:name="android.telephony.action.SHOW_VOICEMAIL_NOTIFICATION" />
             </intent-filter>
         </receiver>
+
+        <!-- Missed calls: Telecom hands the notification to the default phone app when it has this
+             receiver; otherwise it posts its own, which opens the stock dialer. -->
+        <receiver
+            android:name=".telecom.MissedCallNotificationReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.telecom.action.SHOW_MISSED_CALLS_NOTIFICATION" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".telecom.MissedCallDismissReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>

@@ -73,6 +73,7 @@ On the unfolded inner screen the app shows two panes: the list on the left and t
 - Call log grouped by contact/number, with call type icons (incoming, outgoing, missed, rejected, blocked, voicemail) and relative times.
 - **All / Missed / Contacts** filters.
 - Missed-call badge on the Recents tab. It clears once you actually open Recents.
+- **Missed-call notifications:** as the default phone app, PhoneMaterial+ takes over Android's missed-call notification, so it no longer opens the stock dialer. It shows the caller's name or number, or a list when several calls were missed, with **Call back** and **Message** buttons. Tapping it opens Recents; opening Recents or swiping it away marks the calls as seen.
 - Per-call actions: call back, send a message, add to contacts, copy number, edit number before calling, delete.
 - **Call details** screen with the full history for a number, and the option to delete it.
 - Clear the whole call history from the menu.
