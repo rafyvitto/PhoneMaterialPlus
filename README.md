@@ -103,14 +103,15 @@ On the unfolded inner screen the app shows two panes: the list on the left and t
 
 ### During a call
 - Call screen with status, number, caller location, a contact row with live call timer, and a 3×2 grid of round controls.
-- **Mute, keypad (DTMF tones), speaker, hold, add call** and a big red hang-up button. Buttons morph from circles into rounded squares when switched on.
+- **Mute, keypad (DTMF tones), speaker, hold, add call** and a big red hang-up button. When switched on, a button morphs from a circle into a rounded square and looks like the glass has been pressed in (it sinks, darkens with an inner shadow, and the icon turns the accent color).
+- **Wi-Fi and HD indicators:** small pills next to the call status when your carrier reports a Wi-Fi call or HD Voice.
 - **Audio output picker:** phone, speaker, wired headset and Bluetooth (shows the device name).
 - **Multiple calls:** swap between calls, merge into a conference, manage conference participants (separate or remove).
 - **SIM picker** on dual-SIM phones, with an option to remember the choice.
 - The screen turns off when the phone is at your ear (proximity sensor).
 - **RTT (real-time text):** switch a call to RTT, or accept the other person's request, and chat in a live transcript where each character appears as it's typed. Needs Android 9+, a carrier that supports RTT, and RTT turned on in Android's accessibility settings.
 - Animated, subtle color-hue blur background (on Frosted / Liquid Glass the app's one can be swapped for plain dark grey in Settings → Appearance → Hue background; call screens keep theirs).
-- **Ongoing call notification** with mute, speaker and hang up, plus a "Return to call" banner inside the app.
+- **Ongoing call notification** in Android's call style: a red **Hang up** pill, **Mute** (amber while muted) and **Speaker** (blue while on), plus a "Return to call" banner inside the app.
 
 ### Call blocking
 - Block or unblock numbers from Recents or a contact's page, or add them manually.

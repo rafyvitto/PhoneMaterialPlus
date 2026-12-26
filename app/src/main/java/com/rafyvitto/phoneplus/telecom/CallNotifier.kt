@@ -8,6 +8,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Log
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
@@ -21,6 +22,7 @@ import com.rafyvitto.phoneplus.ui.call.InCallActivity
 /** Incoming (full-screen CallStyle) and ongoing call notifications. */
 object CallNotifier {
 
+    private const val TAG = "CallNotifier"
     private const val CHANNEL_INCOMING = "incoming_calls"
     private const val CHANNEL_ONGOING = "ongoing_calls"
     /** Same incoming notification without the heads-up pop-up, used while the full-screen UI is up. */
@@ -98,6 +100,7 @@ object CallNotifier {
             if (key != lastIncomingKey) {
                 lastIncomingKey = key
                 runCatching { nm.notify(ID_INCOMING, buildIncoming(context, ringing)) }
+                    .onFailure { Log.w(TAG, "Incoming call notification rejected", it) }
             }
         } else if (lastIncomingKey != null) {
             lastIncomingKey = null
@@ -111,7 +114,10 @@ object CallNotifier {
                 lastOngoingKey = key
                 // Call-style first (coloured pill buttons); plain actions if the system refuses it.
                 runCatching { nm.notify(ID_ONGOING, buildOngoing(context, ongoing, audio, callStyle = true)) }
-                    .onFailure { runCatching { nm.notify(ID_ONGOING, buildOngoing(context, ongoing, audio, callStyle = false)) } }
+                    .onFailure {
+                        Log.w(TAG, "Call-style ongoing notification rejected, using plain actions", it)
+                        runCatching { nm.notify(ID_ONGOING, buildOngoing(context, ongoing, audio, callStyle = false)) }
+                    }
             }
         } else if (lastOngoingKey != null) {
             lastOngoingKey = null
@@ -152,7 +158,10 @@ object CallNotifier {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(fullScreen)
-            .apply { if (!quiet) setFullScreenIntent(fullScreen, true) }
+            // Android rejects CallStyle notifications that have neither a foreground service nor a
+            // full-screen intent, so it's always set. On the quiet channel (default importance)
+            // Android doesn't launch it, so the full-screen UI isn't re-opened.
+            .setFullScreenIntent(fullScreen, true)
             .setStyle(NotificationCompat.CallStyle.forIncomingCall(person(call), decline, answer))
             .build()
     }
@@ -204,6 +213,9 @@ object CallNotifier {
                     speaker,
                 ).build()
                 if (callStyle) {
+                    // Required for Android to accept a CallStyle notification (see buildIncoming).
+                    // The ongoing channel is default importance, so this never launches by itself.
+                    setFullScreenIntent(open, false)
                     // CallStyle puts Hang up first (red), then up to two custom actions.
                     setStyle(
                         NotificationCompat.CallStyle.forOngoingCall(person(call), hangup)

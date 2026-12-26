@@ -1,5 +1,12 @@
 package com.rafyvitto.phoneplus.ui.call
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.unit.Dp
+
 import android.content.Intent
 import android.telecom.CallAudioState
 import android.widget.Toast
@@ -194,12 +201,15 @@ fun InCallScreen(
 
     val header: @Composable () -> Unit = {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            // Header: status · number · location
-            Text(
-                text = statusText(call),
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (call.state == CallState.HOLDING) MaterialTheme.colorScheme.tertiary else CallColors.CallSecondaryText,
-            )
+            // Header: status (+ Wi-Fi / HD indicators) · number · location
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = statusText(call),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (call.state == CallState.HOLDING) MaterialTheme.colorScheme.tertiary else CallColors.CallSecondaryText,
+                )
+                CallQualityBadges(call, Modifier.padding(start = 10.dp))
+            }
             Spacer(Modifier.height(8.dp))
             AnimatedContent(
                 targetState = showDialpad && dtmfDigits.isNotEmpty(),
@@ -579,8 +589,10 @@ private fun ControlsGrid(
 
 /**
  * Round 72dp dark call control with a grey label underneath (mockup). Switching it on morphs the
- * circle into a rounded square and fills it white with a dark icon. On Frosted / Liquid Glass the
- * button is glass over the hue backdrop.
+ * circle into a rounded square and "presses the glass in": the button sinks slightly, its inside
+ * darkens with a soft inner shadow along the top and a light rim along the bottom (like a
+ * debossed pane), and the icon turns the accent colour. On Frosted / Liquid Glass the button is
+ * glass over the hue backdrop.
  */
 @Composable
 private fun CallControlButton(
@@ -603,14 +615,18 @@ private fun CallControlButton(
         animationSpec = M3ExpressiveMotion.fastSpatial(),
         label = "ctlCorner",
     )
-    val scale by animateFloatAsState(if (pressed) 0.92f else 1f, M3ExpressiveMotion.fastSpatial(), label = "ctlScale")
-    val fill by animateColorAsState(
-        if (checked) CallColors.CallButtonActive else CallColors.CallButtonActive.copy(alpha = 0f),
-        M3ExpressiveMotion.fastEffects(),
-        label = "ctlFill",
+    val scale by animateFloatAsState(
+        when {
+            pressed -> 0.92f
+            checked -> 0.95f // sits a little lower than the raised buttons around it
+            else -> 1f
+        },
+        M3ExpressiveMotion.fastSpatial(),
+        label = "ctlScale",
     )
+    val depth by animateFloatAsState(if (checked) 1f else 0f, M3ExpressiveMotion.fastEffects(), label = "ctlDepth")
     val fg by animateColorAsState(
-        if (checked) CallColors.OnCallButtonActive else CallColors.OnCallButton,
+        if (checked) MaterialTheme.colorScheme.primary else CallColors.OnCallButton,
         M3ExpressiveMotion.fastEffects(),
         label = "ctlFg",
     )
@@ -634,7 +650,7 @@ private fun CallControlButton(
                     scaleY = scale
                 }
                 .glassSurface(shape, CallColors.CallButton, tintAlpha = 0.30f)
-                .background(fill)
+                .pressedInGlass(depth, corner)
                 .clickable(interactionSource = interaction, indication = null, enabled = enabled) {
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onClick()
@@ -652,6 +668,51 @@ private fun CallControlButton(
             overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+/**
+ * Debossed-glass overlay for a switched-on control, scaled by [depth] (0 = flat, 1 = fully pressed
+ * in): a darker interior, a soft inner shadow falling from the top edge, and a thin light rim on
+ * the bottom edge where light catches the far wall of the dip.
+ */
+private fun Modifier.pressedInGlass(depth: Float, corner: Dp): Modifier = this.drawWithContent {
+    if (depth > 0.01f) {
+        val radius = corner.toPx()
+        // Darker inside: less light reaches a recessed pane.
+        drawRoundRect(Color.Black.copy(alpha = 0.32f * depth), cornerRadius = CornerRadius(radius))
+        // Inner shadow: stacked strokes fading inwards, strongest along the top.
+        val steps = 7
+        val step = 1.3.dp.toPx()
+        for (i in 0 until steps) {
+            val inset = i * step
+            val fade = (1f - i / steps.toFloat())
+            val shadow = Brush.verticalGradient(
+                0f to Color.Black.copy(alpha = 0.34f * fade * depth),
+                0.55f to Color.Black.copy(alpha = 0.10f * fade * depth),
+                1f to Color.Transparent,
+            )
+            inset(inset) {
+                drawRoundRect(
+                    brush = shadow,
+                    cornerRadius = CornerRadius((radius - inset).coerceAtLeast(0f)),
+                    style = Stroke(width = step * 1.6f),
+                )
+            }
+        }
+        // Light rim along the bottom inner edge.
+        val rim = Brush.verticalGradient(
+            0.55f to Color.Transparent,
+            1f to Color.White.copy(alpha = 0.30f * depth),
+        )
+        inset(1.dp.toPx()) {
+            drawRoundRect(
+                brush = rim,
+                cornerRadius = CornerRadius((radius - 1.dp.toPx()).coerceAtLeast(0f)),
+                style = Stroke(width = 1.4.dp.toPx()),
+            )
+        }
+    }
+    drawContent()
 }
 
 /** Red 72dp hang-up circle; widens into a pill while pressed. */

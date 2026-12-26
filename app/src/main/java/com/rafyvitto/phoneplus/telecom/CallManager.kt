@@ -67,6 +67,10 @@ data class CallInfo(
     val rttAvailable: Boolean = false,
     /** The other person asked to switch to RTT; answer with [CallManager.respondToRtt]. */
     val rttRequestId: Int? = null,
+    /** Wi-Fi calling (carrier VoWiFi) is carrying this call. */
+    val isWifi: Boolean = false,
+    /** HD Voice (wideband audio, usually VoLTE / VoWiFi) is active. */
+    val isHdAudio: Boolean = false,
 ) {
     val title: String get() = name ?: formattedNumber.ifBlank { "Unknown" }
 }
@@ -271,6 +275,9 @@ object CallManager {
             rttActive = rttActive,
             rttAvailable = !rttActive && stateCompat() == CallState.ACTIVE && rttSupported(telecom, d.accountHandle),
             rttRequestId = rttRequests[this],
+            // Reported by the carrier's connection; both can change mid-call (e.g. Wi-Fi to LTE handover).
+            isWifi = d.hasProperty(Call.Details.PROPERTY_WIFI),
+            isHdAudio = d.hasProperty(Call.Details.PROPERTY_HIGH_DEF_AUDIO),
         )
     }
 
