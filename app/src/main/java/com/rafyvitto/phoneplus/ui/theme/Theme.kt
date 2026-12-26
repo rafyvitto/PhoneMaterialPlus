@@ -14,6 +14,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -25,7 +26,15 @@ data class ThemeOptions(
     val accent: AccentColorOption = AccentColorOption.WALLPAPER,
     val colorStyle: ColorStyleOption = ColorStyleOption.TONAL_SPOT,
     val designSystem: DesignSystem = DesignSystem.EXPRESSIVE,
+    /** Coloured hue backdrop behind the glass designs and the call screens. Off = plain surface colour. */
+    val hueBackground: Boolean = true,
 )
+
+/** Whether the app (not the call screens) draws the hue backdrop; provided by [PhonePlusTheme]. */
+val LocalHueBackground = staticCompositionLocalOf { true }
+
+/** Neutral dark grey used behind the app when the hue background is off in dark mode. */
+val PlainDarkBackground = Color(0xFF1F1F22)
 
 @Composable
 fun ThemeOptions.resolveDark(): Boolean = when (darkTheme) {
@@ -67,7 +76,11 @@ fun PhonePlusTheme(
         hazeState = LocalGlass.current.hazeState,
     )
     val light = rememberLiquidLightDirection(enabled = mode == DesignSystem.LIQUID)
-    CompositionLocalProvider(LocalGlass provides glass, LocalLiquidLightState provides light) {
+    CompositionLocalProvider(
+        LocalGlass provides glass,
+        LocalLiquidLightState provides light,
+        LocalHueBackground provides options.hueBackground,
+    ) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme,
             motionScheme = MotionScheme.expressive(),

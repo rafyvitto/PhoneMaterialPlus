@@ -36,6 +36,10 @@ data class AppSettings(
     val screening: ScreeningSettings = ScreeningSettings(),
     /** Opt-in: also search OpenStreetMap for nearby places with a phone number. */
     val nearbyPlaces: Boolean = false,
+    /** Opt-in call recording through Shizuku (shows the Record button during calls). */
+    val callRecording: Boolean = false,
+    /** Start recording automatically when a call connects. */
+    val autoRecord: AutoRecord = AutoRecord.OFF,
 ) {
     companion object {
         val DEFAULT_QUICK_RESPONSES = listOf(
@@ -54,6 +58,7 @@ class SettingsRepository(private val context: Context) {
         val accent = stringPreferencesKey("accent")
         val colorStyle = stringPreferencesKey("color_style")
         val designSystem = stringPreferencesKey("design_system")
+        val hueBackground = booleanPreferencesKey("hue_background")
         val sortByLastName = booleanPreferencesKey("sort_last_name")
         val dialpadTones = booleanPreferencesKey("dialpad_tones")
         val dialpadHaptics = booleanPreferencesKey("dialpad_haptics")
@@ -66,6 +71,8 @@ class SettingsRepository(private val context: Context) {
         val screenPrivate = stringPreferencesKey("screen_private")
         val screenPrefixes = stringPreferencesKey("screen_prefixes")
         val nearbyPlaces = booleanPreferencesKey("nearby_places")
+        val callRecording = booleanPreferencesKey("call_recording")
+        val autoRecord = stringPreferencesKey("auto_record")
     }
 
     val settings: Flow<AppSettings> = context.settingsStore.data.map { it.toSettings() }
@@ -84,6 +91,7 @@ class SettingsRepository(private val context: Context) {
             accent = AccentColorOption.fromKey(this[Keys.accent]),
             colorStyle = ColorStyleOption.fromKey(this[Keys.colorStyle]),
             designSystem = DesignSystem.fromKey(this[Keys.designSystem]),
+            hueBackground = this[Keys.hueBackground] ?: true,
         ),
         sortByLastName = this[Keys.sortByLastName] ?: false,
         dialpadTones = this[Keys.dialpadTones] ?: true,
@@ -103,12 +111,15 @@ class SettingsRepository(private val context: Context) {
             blockedPrefixes = this[Keys.screenPrefixes]?.split(SEPARATOR)?.filter { it.isNotBlank() }.orEmpty(),
         ),
         nearbyPlaces = this[Keys.nearbyPlaces] ?: false,
+        callRecording = this[Keys.callRecording] ?: false,
+        autoRecord = AutoRecord.fromKey(this[Keys.autoRecord]),
     )
 
     suspend fun setDarkTheme(option: DarkThemeOption) = context.settingsStore.edit { it[Keys.darkTheme] = option.key }
     suspend fun setAccent(option: AccentColorOption) = context.settingsStore.edit { it[Keys.accent] = option.key }
     suspend fun setColorStyle(option: ColorStyleOption) = context.settingsStore.edit { it[Keys.colorStyle] = option.key }
     suspend fun setDesignSystem(option: DesignSystem) = context.settingsStore.edit { it[Keys.designSystem] = option.key }
+    suspend fun setHueBackground(value: Boolean) = context.settingsStore.edit { it[Keys.hueBackground] = value }
     suspend fun setSortByLastName(value: Boolean) = context.settingsStore.edit { it[Keys.sortByLastName] = value }
     suspend fun setDialpadTones(value: Boolean) = context.settingsStore.edit { it[Keys.dialpadTones] = value }
     suspend fun setDialpadHaptics(value: Boolean) = context.settingsStore.edit { it[Keys.dialpadHaptics] = value }
@@ -120,6 +131,8 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setNearbyPlaces(value: Boolean) = context.settingsStore.edit { it[Keys.nearbyPlaces] = value }
+    suspend fun setCallRecording(value: Boolean) = context.settingsStore.edit { it[Keys.callRecording] = value }
+    suspend fun setAutoRecord(value: AutoRecord) = context.settingsStore.edit { it[Keys.autoRecord] = value.key }
     suspend fun setScreenUnknown(action: ScreenAction) = context.settingsStore.edit { it[Keys.screenUnknown] = action.key }
     suspend fun setScreenSpoofed(action: ScreenAction) = context.settingsStore.edit { it[Keys.screenSpoofed] = action.key }
     suspend fun setScreenPrivate(action: ScreenAction) = context.settingsStore.edit { it[Keys.screenPrivate] = action.key }

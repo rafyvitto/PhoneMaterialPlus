@@ -8,6 +8,9 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
@@ -102,10 +105,13 @@ object CallNotifier {
         }
 
         if (ongoing != null && canNotify(context)) {
-            val key = "${ongoing.id}|${ongoing.state}|${ongoing.title}|${ongoing.connectTimeMillis}"
+            val audio = CallManager.audio.value
+            val key = "${ongoing.id}|${ongoing.state}|${ongoing.title}|${ongoing.connectTimeMillis}|${audio.muted}|${audio.speakerOn}"
             if (key != lastOngoingKey) {
                 lastOngoingKey = key
-                runCatching { nm.notify(ID_ONGOING, buildOngoing(context, ongoing)) }
+                // Call-style first (coloured pill buttons); plain actions if the system refuses it.
+                runCatching { nm.notify(ID_ONGOING, buildOngoing(context, ongoing, audio, callStyle = true)) }
+                    .onFailure { runCatching { nm.notify(ID_ONGOING, buildOngoing(context, ongoing, audio, callStyle = false)) } }
             }
         } else if (lastOngoingKey != null) {
             lastOngoingKey = null
@@ -151,7 +157,14 @@ object CallNotifier {
             .build()
     }
 
-    private fun buildOngoing(context: Context, call: CallInfo): android.app.Notification {
+    /**
+     * Ongoing call notification. With [callStyle], Android draws the actions as large pill buttons
+     * with icons (M3 Expressive-style): a red Hang up, and Mute / Speaker that fill with their own
+     * colour while on (amber muted, blue speaker) and stay tonal while off, so each is easy to tell
+     * apart at a glance. The fill comes from a full-length colour span on the action title, which
+     * call-style notifications use as the button colour.
+     */
+    private fun buildOngoing(context: Context, call: CallInfo, audio: AudioInfo, callStyle: Boolean): android.app.Notification {
         val open = PendingIntent.getActivity(
             context,
             20,
@@ -179,11 +192,43 @@ object CallNotifier {
             .setUsesChronometer(call.state == CallState.ACTIVE && call.connectTimeMillis > 0)
             .setWhen(if (call.connectTimeMillis > 0) call.connectTimeMillis else System.currentTimeMillis())
             .setShowWhen(call.state == CallState.ACTIVE)
-            .addAction(R.drawable.ic_stat_mute, "Mute", mute)
-            .addAction(R.drawable.ic_stat_speaker, "Speaker", speaker)
-            .addAction(R.drawable.ic_stat_call_end, "Hang up", hangup)
+            .apply {
+                val muteAction = NotificationCompat.Action.Builder(
+                    if (audio.muted) R.drawable.ic_stat_mute else R.drawable.ic_stat_mic,
+                    filled(if (audio.muted) "Unmute" else "Mute", MUTED_FILL.takeIf { audio.muted }),
+                    mute,
+                ).build()
+                val speakerAction = NotificationCompat.Action.Builder(
+                    R.drawable.ic_stat_speaker,
+                    filled(if (audio.speakerOn) "Speaker on" else "Speaker", SPEAKER_FILL.takeIf { audio.speakerOn }),
+                    speaker,
+                ).build()
+                if (callStyle) {
+                    // CallStyle puts Hang up first (red), then up to two custom actions.
+                    setStyle(
+                        NotificationCompat.CallStyle.forOngoingCall(person(call), hangup)
+                            .setDeclineButtonColorHint(HANG_UP_FILL),
+                    )
+                    addAction(muteAction)
+                    addAction(speakerAction)
+                } else {
+                    addAction(muteAction)
+                    addAction(speakerAction)
+                    addAction(R.drawable.ic_stat_call_end, "Hang up", hangup)
+                }
+            }
             .build()
     }
+
+    /** [label] with a full-length colour span: call-style notifications use it as the button fill. */
+    private fun filled(label: String, color: Int?): CharSequence =
+        if (color == null) label else SpannableString(label).apply {
+            setSpan(ForegroundColorSpan(color), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+
+    private const val HANG_UP_FILL = 0xFFE0261B.toInt() // same red as the in-call hang-up button
+    private const val MUTED_FILL = 0xFFF2A93B.toInt() // amber: "your mic is off"
+    private const val SPEAKER_FILL = 0xFF3D7BF4.toInt() // blue: loudspeaker on
 
     fun cancelAll(context: Context) {
         lastIncomingKey = null

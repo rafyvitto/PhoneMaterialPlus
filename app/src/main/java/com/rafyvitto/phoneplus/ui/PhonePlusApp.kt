@@ -63,6 +63,9 @@ import com.rafyvitto.phoneplus.ui.settings.QuickResponsesScreen
 import com.rafyvitto.phoneplus.ui.settings.SettingsScreen
 import com.rafyvitto.phoneplus.ui.theme.HueBlurBackground
 import com.rafyvitto.phoneplus.ui.theme.LocalGlass
+import com.rafyvitto.phoneplus.ui.theme.LocalHueBackground
+import com.rafyvitto.phoneplus.ui.theme.PlainDarkBackground
+import androidx.compose.foundation.background
 import com.rafyvitto.phoneplus.ui.theme.M3ExpressiveMotion
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -128,13 +131,25 @@ fun PhonePlusApp(vm: DialerViewModel) {
             // Frosted / Liquid Glass: a soft hue field the see-through surfaces sit on. Static here
             // (the dialer stays open a long time); the in-call screen uses the animated version.
             val opaque = glass.opaqueScheme ?: MaterialTheme.colorScheme
-            HueBlurBackground(
-                base = opaque.surface,
-                colors = listOf(opaque.primary, opaque.tertiary, opaque.secondary),
-                intensity = if (glass.dark) 0.34f else 0.30f,
-                animated = false,
-                modifier = Modifier.hazeSource(appHaze, zIndex = 0f),
-            )
+            if (LocalHueBackground.current) {
+                HueBlurBackground(
+                    base = opaque.surface,
+                    colors = listOf(opaque.primary, opaque.tertiary, opaque.secondary),
+                    intensity = if (glass.dark) 0.34f else 0.30f,
+                    animated = false,
+                    modifier = Modifier.hazeSource(appHaze, zIndex = 0f),
+                )
+            } else {
+                // Hue background off (Settings > Appearance): a plain backdrop for the glass to blur.
+                // Dark grey rather than the surface colour, which is pure black on AMOLED.
+                val plain = if (glass.dark) PlainDarkBackground else opaque.surface
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .hazeSource(appHaze, zIndex = 0f)
+                        .background(plain),
+                )
+            }
         }
         CompositionLocalProvider(LocalGlass provides glass.copy(hazeState = if (glass.active) appHaze else null)) {
             AppContent(vm, contactsGranted, requestMissingPermissions, requestDefaultDialer, glass.active)
@@ -230,6 +245,7 @@ private fun RouteScreen(
         Route.QuickResponses -> QuickResponsesScreen(vm, onBack = back)
         Route.SpamScreening -> com.rafyvitto.phoneplus.ui.settings.SpamScreeningScreen(vm, onBack = back)
         Route.About -> AboutScreen(onBack = back)
+        Route.CallRecording -> com.rafyvitto.phoneplus.ui.settings.CallRecordingScreen(vm, onBack = back)
     }
 }
 

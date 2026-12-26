@@ -46,6 +46,7 @@ sealed interface Route {
     data object QuickResponses : Route
     data object SpamScreening : Route
     data object About : Route
+    data object CallRecording : Route
 }
 
 enum class HomeTab { FAVORITES, RECENTS, CONTACTS, VOICEMAIL }
@@ -308,6 +309,9 @@ class DialerViewModel(app: Application) : AndroidViewModel(app) {
     fun setColorStyle(o: ColorStyleOption) = viewModelScope.launch { container.settings.setColorStyle(o) }
     fun setSquareBars(v: Boolean) = viewModelScope.launch { container.settings.setSquareBars(v) }
     fun setDesignSystem(o: com.rafyvitto.phoneplus.ui.theme.DesignSystem) = viewModelScope.launch { container.settings.setDesignSystem(o) }
+    fun setHueBackground(v: Boolean) = viewModelScope.launch { container.settings.setHueBackground(v) }
+    fun setCallRecording(v: Boolean) = viewModelScope.launch { container.settings.setCallRecording(v) }
+    fun setAutoRecord(v: com.rafyvitto.phoneplus.data.AutoRecord) = viewModelScope.launch { container.settings.setAutoRecord(v) }
     fun setSortByLastName(v: Boolean) = viewModelScope.launch { container.settings.setSortByLastName(v) }
     fun setDialpadTones(v: Boolean) = viewModelScope.launch { container.settings.setDialpadTones(v) }
     fun setDialpadHaptics(v: Boolean) = viewModelScope.launch { container.settings.setDialpadHaptics(v) }

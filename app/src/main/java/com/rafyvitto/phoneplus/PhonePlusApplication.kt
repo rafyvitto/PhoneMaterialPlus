@@ -27,6 +27,7 @@ class PhonePlusApplication : Application() {
         CallNotifier.createChannels(this)
         com.rafyvitto.phoneplus.telecom.VoicemailNotifier.createChannel(this)
         com.rafyvitto.phoneplus.telecom.MissedCallNotifier.createChannel(this)
+        com.rafyvitto.phoneplus.recording.CallRecorder.init(this)
     }
 }
 

@@ -24,8 +24,8 @@ android {
         applicationId = "com.rafyvitto.phoneplus"
         minSdk = 26
         targetSdk = 37
-        versionCode = 7
-        versionName = "0.1.6-alpha"
+        versionCode = 8
+        versionName = "0.1.7-alpha"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -56,6 +56,7 @@ android {
     }
     buildFeatures {
         compose = true
+        aidl = true // ICallRecorderService (Shizuku user service for call recording)
     }
 }
 
@@ -80,6 +81,8 @@ dependencies {
     implementation(libs.haze)
     implementation(libs.haze.blur)
     implementation(libs.haze.glass)
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

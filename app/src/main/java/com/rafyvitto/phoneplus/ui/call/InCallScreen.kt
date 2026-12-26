@@ -230,12 +230,15 @@ fun InCallScreen(
             call.rttAvailable -> "Switch to RTT"
             else -> null
         }
-        if (rttChipLabel != null) {
-            RttChip(
-                label = rttChipLabel,
-                onClick = { if (call.rttActive || transcript != null) showRtt = true else CallManager.requestRtt(call.id) },
-                modifier = modifier,
-            )
+        // RTT and Record pills share the row under the contact (each hides itself when unavailable).
+        Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (rttChipLabel != null) {
+                RttChip(
+                    label = rttChipLabel,
+                    onClick = { if (call.rttActive || transcript != null) showRtt = true else CallManager.requestRtt(call.id) },
+                )
+            }
+            RecordChip(call)
         }
     }
 

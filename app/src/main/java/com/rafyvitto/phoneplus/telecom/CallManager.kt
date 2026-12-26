@@ -188,6 +188,8 @@ object CallManager {
             null
         }
         _audio.value = AudioInfo(state.isMuted, state.route, state.supportedRouteMask, btName)
+        // Refresh the ongoing-call notification so its Mute / Speaker buttons show the new state.
+        appContext?.let { CallNotifier.update(it, _calls.value) }
     }
 
     private fun resolveContact(call: Call) {
@@ -208,6 +210,7 @@ object CallManager {
         val snapshot = rawCalls.map { it.toInfo(ctx) }
         _calls.value = snapshot
         CallNotifier.update(ctx ?: return, snapshot)
+        com.rafyvitto.phoneplus.recording.CallRecorder.onCallsChanged(ctx, snapshot)
     }
 
     private fun Call.number(): String =

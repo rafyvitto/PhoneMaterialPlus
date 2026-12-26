@@ -109,7 +109,7 @@ On the unfolded inner screen the app shows two panes: the list on the left and t
 - **SIM picker** on dual-SIM phones, with an option to remember the choice.
 - The screen turns off when the phone is at your ear (proximity sensor).
 - **RTT (real-time text):** switch a call to RTT, or accept the other person's request, and chat in a live transcript where each character appears as it's typed. Needs Android 9+, a carrier that supports RTT, and RTT turned on in Android's accessibility settings.
-- Animated, subtle color-hue blur background.
+- Animated, subtle color-hue blur background (on Frosted / Liquid Glass the app's one can be swapped for plain dark grey in Settings → Appearance → Hue background; call screens keep theirs).
 - **Ongoing call notification** with mute, speaker and hang up, plus a "Return to call" banner inside the app.
 
 ### Call blocking
@@ -130,6 +130,14 @@ Settings → Spam & call screening. Every rule is off by default (all calls ring
 - **Voicemail tab** in the bottom navigation bar, with a badge while messages are waiting. It has call voicemail, your voicemail number, greeting & PIN, and notification settings. A **voicemail card** also appears at the top of Recents while messages are waiting.
 - **Carrier visual voicemail app hand-off:** opens your carrier's app (for example T-Mobile Visual Voicemail) for the message list and playback, or links to it on Google Play.
 - PhoneMaterial+ doesn't download or play voicemails itself. On T-Mobile US, for example, the open visual voicemail protocol is closed to new activations, and the replacement only works for the carrier's own app and system phone apps.
+
+### Call recording (via Shizuku, experimental)
+Settings → Calls → Call recording. Off by default.
+- Android doesn't let apps record calls, so PhoneMaterial+ uses **[Shizuku-Next](https://github.com/rushiranpise/Shizuku-Next)** (or the original Shizuku): a small capture service runs with ADB (shell) privileges, which are allowed to read call audio. No root needed. Requires **Android 12+**, Shizuku started with wireless debugging, and access granted to PhoneMaterial+.
+- A **Record** button appears next to the RTT pill during calls; while recording it turns red with a timer. **Auto-record** can start it for all calls or only numbers not in your contacts.
+- Recordings are saved as AAC (.m4a) in the app's private storage and listed on the Call recording page, with play, share and delete.
+- Both sides of the call are captured where the phone allows it; some phones only give one side. Android shows the microphone indicator for Shell while recording.
+- Recording laws vary: in some places everyone on the call must agree. PhoneMaterial+ doesn't announce recordings, so you're asked to confirm you understand this before turning it on.
 
 ### Caller info
 - City/country for unknown numbers (Google's libphonenumber geocoder).
@@ -157,13 +165,13 @@ Settings → Spam & call screening. Every rule is off by default (all calls ring
 - Setup shortcuts for the default phone app, full-screen calls on the home screen (Usage access) and the glass call pop-up (Display over other apps). Each one disappears once it's granted.
 - Appearance (theme, design system, bar shape, accent color, color style).
 - Display options: sort contacts by last name, show caller location, black & white caller photo.
-- Calls: blocked numbers, spam & call screening, voicemail, editable quick responses, calling accounts (SIMs, Wi-Fi calling, call forwarding), sounds and vibration, accessibility (TTY, hearing aids, RTT).
+- Calls: blocked numbers, spam & call screening, voicemail, call recording, editable quick responses, calling accounts (SIMs, Wi-Fi calling, call forwarding), sounds and vibration, accessibility (TTY, hearing aids, RTT).
 - Dialpad tones and haptics.
 - **About:** developer & GitHub card, credits, and a built-in **update checker**. It looks for newer releases (including alpha pre-releases) on GitHub when you open About, shows the release notes, and downloads the new APK in your browser.
 
 ### Not included (yet)
 - **Visual voicemail inside the app** (message list and playback): not planned for now. Carriers like T-Mobile US only allow it in their own app or system phone apps, so PhoneMaterial+ hands off to the carrier's app instead (see [Voicemail](#voicemail)).
-- **Not possible for a regular app:** call recording and Google-style AI Call Screen (an assistant answering for you), because Android only gives system apps access to call audio.
+- **Not possible for a regular app:** Google-style AI Call Screen (an assistant answering for you), because Android only gives system apps access to call audio. (Call recording works around this with Shizuku, see [Call recording](#call-recording-via-shizuku-experimental).)
 
 ## Requirements
 
@@ -202,6 +210,8 @@ PhoneMaterial+ stands on the shoulders of these projects:
 - **[Google libphonenumber](https://github.com/google/libphonenumber)**: phone number formatting and the caller-location geocoder (Apache License 2.0).
 - **[Coil](https://github.com/coil-kt/coil)**: contact photo loading (Apache License 2.0).
 - **[OpenStreetMap](https://www.openstreetmap.org/copyright)** via the **[Overpass API](https://overpass-api.de/)**: nearby-places data, © OpenStreetMap contributors (ODbL).
+- **[kitsumed / ShizuCallRecorder](https://github.com/kitsumed/ShizuCallRecorder)**: the approach for capturing call audio through a Shizuku user service as shell (VOICE_CALL / uplink + downlink sources and the shell identity for AudioRecord) (GPL-3.0).
+- **[Shizuku](https://github.com/RikkaApps/Shizuku)** / **[Shizuku-Next](https://github.com/rushiranpise/Shizuku-Next)** and the Shizuku API: privileged access for call recording (Apache License 2.0).
 - **[AndroidX / Jetpack Compose & Material 3](https://developer.android.com/jetpack/androidx)** (Apache License 2.0).
 
 Each project above keeps its own license. Please see the linked repositories for the full license texts and copyright notices.

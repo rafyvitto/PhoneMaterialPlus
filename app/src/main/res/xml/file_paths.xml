@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Files PhoneMaterial+ can share through its FileProvider: call recordings only. -->
+<paths>
+    <files-path
+        name="recordings"
+        path="recordings/" />
+</paths>

@@ -45,6 +45,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FiberManualRecord
+import androidx.compose.material.icons.filled.Gradient
 import androidx.compose.material.icons.filled.PhotoFilter
 import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.SortByAlpha
@@ -244,6 +246,17 @@ fun SettingsScreen(vm: DialerViewModel, onBack: () -> Unit, onRequestDefaultDial
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 12.dp, top = 4.dp),
             )
+            if (theme.designSystem.isGlass) {
+                // Only the glass designs draw a hue backdrop behind the app; call screens keep theirs.
+                Spacer(Modifier.height(12.dp))
+                ExpressiveSegmentedColumn {
+                    ToggleRow(
+                        0, 1, Icons.Filled.Gradient, "Hue background",
+                        "Soft colour glow behind the app. Off uses a plain dark grey background (call screens aren't affected)",
+                        theme.hueBackground, vm::setHueBackground,
+                    )
+                }
+            }
             Spacer(Modifier.height(12.dp))
             Text(
                 "Accent color",
@@ -306,25 +319,29 @@ fun SettingsScreen(vm: DialerViewModel, onBack: () -> Unit, onRequestDefaultDial
             // ---- Calls -------------------------------------------------------------------------
             SectionHeader("Calls")
             ExpressiveSegmentedColumn {
-                NavRow(0, 7, Icons.Filled.Block, "Blocked numbers", if (blocked.isEmpty()) "No blocked numbers" else "${blocked.size} blocked") {
+                NavRow(0, 8, Icons.Filled.Block, "Blocked numbers", if (blocked.isEmpty()) "No blocked numbers" else "${blocked.size} blocked") {
                     vm.navigate(Route.BlockedNumbers)
                 }
-                NavRow(1, 7, Icons.Filled.Shield, "Spam & call screening", screeningSummary(settings.screening)) {
+                NavRow(1, 8, Icons.Filled.Shield, "Spam & call screening", screeningSummary(settings.screening)) {
                     vm.navigate(Route.SpamScreening)
                 }
-                NavRow(2, 7, Icons.Filled.Voicemail, "Voicemail", "Call voicemail, notifications and your carrier's app") {
+                NavRow(2, 8, Icons.Filled.Voicemail, "Voicemail", "Call voicemail, notifications and your carrier's app") {
                     vm.openVoicemail()
                 }
-                NavRow(3, 7, Icons.AutoMirrored.Filled.Message, "Quick responses", settings.quickResponses.first()) {
+                NavRow(
+                    3, 8, Icons.Filled.FiberManualRecord, "Call recording",
+                    if (!settings.callRecording) "Off · uses Shizuku" else "On · auto-record: ${settings.autoRecord.label}",
+                ) { vm.navigate(Route.CallRecording) }
+                NavRow(4, 8, Icons.AutoMirrored.Filled.Message, "Quick responses", settings.quickResponses.first()) {
                     vm.navigate(Route.QuickResponses)
                 }
-                NavRow(4, 7, Icons.Filled.SimCard, "Calling accounts", "SIMs, Wi-Fi calling and call forwarding") {
+                NavRow(5, 8, Icons.Filled.SimCard, "Calling accounts", "SIMs, Wi-Fi calling and call forwarding") {
                     PhoneIntents.open(context, TelecomManager.ACTION_CHANGE_PHONE_ACCOUNTS)
                 }
-                NavRow(5, 7, Icons.AutoMirrored.Filled.VolumeUp, "Sounds and vibration", "Ringtone and vibrate for calls") {
+                NavRow(6, 8, Icons.AutoMirrored.Filled.VolumeUp, "Sounds and vibration", "Ringtone and vibrate for calls") {
                     PhoneIntents.open(context, Settings.ACTION_SOUND_SETTINGS)
                 }
-                NavRow(6, 7, Icons.Filled.Accessibility, "Accessibility", "TTY, hearing aids and real-time text") {
+                NavRow(7, 8, Icons.Filled.Accessibility, "Accessibility", "TTY, hearing aids and real-time text") {
                     PhoneIntents.open(context, Settings.ACTION_ACCESSIBILITY_SETTINGS)
                 }
             }
