@@ -139,6 +139,13 @@ Settings → Calls → Call recording. Off by default.
 - Both sides of the call are captured where the phone allows it; some phones only give one side. Android shows the microphone indicator for Shell while recording.
 - Recording laws vary: in some places everyone on the call must agree. PhoneMaterial+ doesn't announce recordings, so you're asked to confirm you understand this before turning it on.
 
+| Recording during a call | Call recording settings & recordings |
+|:---:|:---:|
+| <img src="docs/screenshots/call-recording-in-call.jpg" width="300" alt="In-call screen with the red Record pill showing a timer next to Switch to RTT"> | <img src="docs/screenshots/call-recording-settings.jpg" width="300" alt="Call recording page: Shizuku ready, recording switch, auto-record options and a saved recording"> |
+| The **Record** pill turns red with a timer; tap it to stop. | Shizuku status, the on/off switch, **Record automatically**, and saved recordings with play, share and delete. |
+
+<sub>Real screenshots; the number, caller name, photo and location are blurred.</sub>
+
 ### Caller info
 - City/country for unknown numbers (Google's libphonenumber geocoder).
 - International number formatting.
