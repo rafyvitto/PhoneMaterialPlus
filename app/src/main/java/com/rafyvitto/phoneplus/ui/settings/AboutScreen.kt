@@ -28,7 +28,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Code
@@ -37,7 +40,6 @@ import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -86,12 +88,14 @@ import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
 
+private const val KOFI_URL = "https://ko-fi.com/rafyvitto"
+
 /**
- * About page (ported from MotoFoldCher's `AboutSettingsContent`): developer & GitHub card, the
- * GitHub Releases update card, and credits.
+ * About page (ported from MotoFoldCher's `AboutSettingsContent`): developer card with Ko-fi and
+ * GitHub buttons, the GitHub Releases update card, and a link to the Credits sub-page.
  */
 @Composable
-fun AboutScreen(onBack: () -> Unit) {
+fun AboutScreen(onBack: () -> Unit, onOpenCredits: () -> Unit) {
     val context = LocalContext.current
     val versionName = remember { installedVersion(context) }
     val scope = rememberCoroutineScope()
@@ -115,9 +119,108 @@ fun AboutScreen(onBack: () -> Unit) {
         ) {
             DeveloperCard(versionName)
             UpdateCard(versionName, status, onCheck = ::check)
-            HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            Text("Credits", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
+            SupportCard()
+            CreditsEntryCard(onClick = onOpenCredits)
+        }
+    }
+}
+
+/** Credits sub-page: the open-source projects PhoneMaterial+ builds on, each opening its repo. */
+@Composable
+fun CreditsScreen(onBack: () -> Unit) {
+    PageScaffold(title = "Credits", onBack = onBack) { padding ->
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(padding)
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                "PhoneMaterial+ stands on the shoulders of these projects. Tap one to open it. Each keeps its own license.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
+            )
             CREDITS.forEach { CreditCard(it) }
+        }
+    }
+}
+
+/** Row on About that opens [CreditsScreen]. */
+@Composable
+private fun CreditsEntryCard(onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    AboutCard(shape = RoundedCornerShape(24.dp), onClick = onClick) {
+        Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+            ExpressiveHeroBadge(
+                Icons.Filled.Code,
+                size = 48.dp,
+                shape = M3ExpressivePolygons.Cookie9Sided,
+                containerColor = cs.secondaryContainer,
+                contentColor = cs.onSecondaryContainer,
+            )
+            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                Text("Credits", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "${CREDITS.size} open-source projects this app builds on",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
+                )
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = cs.onSurfaceVariant)
+        }
+    }
+}
+
+/** "Support development" card: tertiary-tinted, heart badge, and a full-width Ko-fi pill. */
+@Composable
+private fun SupportCard() {
+    val context = LocalContext.current
+    val cs = MaterialTheme.colorScheme
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    AboutCard(shape = RoundedCornerShape(24.dp), color = cs.tertiaryContainer.copy(alpha = 0.36f)) {
+        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ExpressiveHeroBadge(
+                    Icons.Filled.Favorite,
+                    size = 48.dp,
+                    shape = M3ExpressivePolygons.Cookie9Sided,
+                    containerColor = cs.tertiaryContainer,
+                    contentColor = cs.onTertiaryContainer,
+                )
+                Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                    Text("Support development", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        "${stringResource(R.string.app_name)} is free and open source. If you enjoy it, you can buy me a coffee.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = cs.onSurfaceVariant,
+                    )
+                }
+            }
+            Surface(
+                onClick = {
+                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.ContextClick)
+                    openUrl(context, KOFI_URL)
+                },
+                shape = RoundedCornerShape(50),
+                color = cs.primaryContainer,
+                contentColor = cs.onPrimaryContainer,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Filled.LocalCafe, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text("Support me on Ko-fi", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Spacer(Modifier.width(8.dp))
+                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                }
+            }
         }
     }
 }
@@ -405,10 +508,34 @@ private val CREDITS = listOf(
         "https://github.com/kotlalipopus/expressive-launcher",
     ),
     Credit(
+        "kitsumed — ShizuCallRecorder",
+        "How to capture call audio through a Shizuku user service, used for call recording",
+        "kitsumed/ShizuCallRecorder",
+        "https://github.com/kitsumed/ShizuCallRecorder",
+    ),
+    Credit(
+        "Shizuku & Shizuku-Next",
+        "Privileged access (ADB / shell) that makes call recording possible without root",
+        "rushiranpise/Shizuku-Next",
+        "https://github.com/rushiranpise/Shizuku-Next",
+    ),
+    Credit(
         "Google — libphonenumber",
         "Phone number formatting and caller location",
         "google/libphonenumber",
         "https://github.com/google/libphonenumber",
+    ),
+    Credit(
+        "OpenStreetMap contributors",
+        "Nearby-places data for search, via the Overpass API (ODbL)",
+        "openstreetmap.org/copyright",
+        "https://www.openstreetmap.org/copyright",
+    ),
+    Credit(
+        "Coil",
+        "Contact photo loading",
+        "coil-kt/coil",
+        "https://github.com/coil-kt/coil",
     ),
 )
 

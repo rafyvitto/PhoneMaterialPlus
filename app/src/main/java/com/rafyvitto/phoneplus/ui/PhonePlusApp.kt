@@ -244,7 +244,8 @@ private fun RouteScreen(
         Route.BlockedNumbers -> BlockedNumbersScreen(vm, onBack = back)
         Route.QuickResponses -> QuickResponsesScreen(vm, onBack = back)
         Route.SpamScreening -> com.rafyvitto.phoneplus.ui.settings.SpamScreeningScreen(vm, onBack = back)
-        Route.About -> AboutScreen(onBack = back)
+        Route.About -> AboutScreen(onBack = back, onOpenCredits = { vm.navigate(Route.Credits) })
+        Route.Credits -> com.rafyvitto.phoneplus.ui.settings.CreditsScreen(onBack = back)
         Route.CallRecording -> com.rafyvitto.phoneplus.ui.settings.CallRecordingScreen(vm, onBack = back)
     }
 }

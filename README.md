@@ -175,7 +175,7 @@ Settings → Calls → Call recording. Off by default.
 - Display options: sort contacts by last name, show caller location, black & white caller photo.
 - Calls: blocked numbers, spam & call screening, voicemail, call recording, editable quick responses, calling accounts (SIMs, Wi-Fi calling, call forwarding), sounds and vibration, accessibility (TTY, hearing aids, RTT).
 - Dialpad tones and haptics.
-- **About:** developer & GitHub card, credits, and a built-in **update checker**. It looks for newer releases (including alpha pre-releases) on GitHub when you open About, shows the release notes, and downloads the new APK in your browser.
+- **About:** developer card with GitHub links, a **Support development** card with a **Support me on Ko-fi** button, a **Credits** page, and a built-in **update checker**. It looks for newer releases (including alpha pre-releases) on GitHub when you open About, shows the release notes, and downloads the new APK in your browser.
 
 ### Not included (yet)
 - **Visual voicemail inside the app** (message list and playback): not planned for now. Carriers like T-Mobile US only allow it in their own app or system phone apps, so PhoneMaterial+ hands off to the carrier's app instead (see [Voicemail](#voicemail)).
@@ -227,6 +227,10 @@ Each project above keeps its own license. Please see the linked repositories for
 ## Status
 
 This is a personal project in active, heavy development. Issues and feedback are welcome, but expect things to change quickly.
+
+## Support
+
+If you enjoy PhoneMaterial+, you can support its development on **[Ko-fi](https://ko-fi.com/rafyvitto)** ☕
 
 ## License
 

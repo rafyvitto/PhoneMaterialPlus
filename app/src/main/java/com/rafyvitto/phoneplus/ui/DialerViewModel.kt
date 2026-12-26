@@ -46,6 +46,7 @@ sealed interface Route {
     data object QuickResponses : Route
     data object SpamScreening : Route
     data object About : Route
+    data object Credits : Route
     data object CallRecording : Route
 }
 
