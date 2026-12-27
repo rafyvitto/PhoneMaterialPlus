@@ -324,6 +324,7 @@ class DialerViewModel(app: Application) : AndroidViewModel(app) {
     fun setScreenPrivate(a: com.rafyvitto.phoneplus.data.ScreenAction) = viewModelScope.launch { container.settings.setScreenPrivate(a) }
     fun setBlockedPrefixes(v: List<String>) = viewModelScope.launch { container.settings.setBlockedPrefixes(v) }
     fun setNearbyPlaces(v: Boolean) = viewModelScope.launch { container.settings.setNearbyPlaces(v) }
+    fun setOnboardingCompleted(v: Boolean) = viewModelScope.launch { container.settings.setOnboardingCompleted(v) }
 
     /** OpenStreetMap nearby-places search (opt-in; see [com.rafyvitto.phoneplus.data.NearbyPlacesRepository]). */
     suspend fun searchNearby(query: String) = container.places.search(query)

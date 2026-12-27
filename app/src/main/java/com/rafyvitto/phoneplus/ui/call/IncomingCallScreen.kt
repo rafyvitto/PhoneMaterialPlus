@@ -11,6 +11,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -49,6 +50,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -58,12 +60,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -76,6 +81,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.size.Precision
+import coil3.size.Size
+import com.rafyvitto.phoneplus.data.CallerPhotoLoader
 import com.rafyvitto.phoneplus.telecom.CallInfo
 import com.rafyvitto.phoneplus.telecom.CallManager
 import com.rafyvitto.phoneplus.ui.components.ContactAvatar
@@ -273,12 +282,50 @@ private fun CallerInfo(call: CallInfo, subtitle: String, showLocation: Boolean, 
 
 @Composable
 private fun CallerBackdrop(call: CallInfo, grayscale: Boolean, showAvatar: Boolean = true) {
-    if (call.photoUri != null) {
-        AsyncImage(
-            model = call.photoUri,
+    val context = LocalContext.current
+    val highResBitmap by produceState<android.graphics.Bitmap?>(
+        initialValue = null,
+        key1 = call.contactId,
+        key2 = call.lookupKey,
+        key3 = call.photoUri,
+    ) {
+        if (call.contactId == null && call.photoUri.isNullOrBlank()) return@produceState
+        CallerPhotoLoader.observeHighResPhoto(
+            context = context,
+            contactId = call.contactId,
+            lookupKey = call.lookupKey,
+            photoUri = call.photoUri,
+        ).collect { bitmap ->
+            if (bitmap != null) value = bitmap
+        }
+    }
+
+    val bitmap = highResBitmap
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap.asImageBitmap(),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             colorFilter = if (grayscale) GrayscaleFilter else null,
+            filterQuality = FilterQuality.High,
+            modifier = Modifier.fillMaxSize(),
+        )
+    } else if (call.photoUri != null) {
+        // Immediate fallback while high-res DisplayPhoto / server image loads: request ORIGINAL
+        // resolution so Coil never serves a small cached contact-list thumbnail.
+        val request = remember(context, call.photoUri) {
+            ImageRequest.Builder(context)
+                .data(call.photoUri)
+                .size(Size.ORIGINAL)
+                .precision(Precision.EXACT)
+                .build()
+        }
+        AsyncImage(
+            model = request,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            colorFilter = if (grayscale) GrayscaleFilter else null,
+            filterQuality = FilterQuality.High,
             modifier = Modifier.fillMaxSize(),
         )
     } else {

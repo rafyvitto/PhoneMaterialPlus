@@ -11,6 +11,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -53,6 +54,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rafyvitto.phoneplus.ui.contact.CallHistoryScreen
 import com.rafyvitto.phoneplus.ui.contact.ContactDetailScreen
 import com.rafyvitto.phoneplus.ui.home.HomeScreen
@@ -67,6 +69,7 @@ import com.rafyvitto.phoneplus.ui.theme.LocalHueBackground
 import com.rafyvitto.phoneplus.ui.theme.PlainDarkBackground
 import androidx.compose.foundation.background
 import com.rafyvitto.phoneplus.ui.theme.M3ExpressiveMotion
+import com.rafyvitto.phoneplus.ui.welcome.WelcomeOnboardingScreen
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 
@@ -96,6 +99,8 @@ fun defaultDialerRequestIntent(context: Context): Intent =
 @Composable
 fun PhonePlusApp(vm: DialerViewModel) {
     val context = LocalContext.current
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val isDefaultDialer by vm.isDefaultDialer.collectAsStateWithLifecycle()
     var contactsGranted by remember { mutableStateOf(context.hasPermission(Manifest.permission.READ_CONTACTS)) }
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -112,8 +117,9 @@ fun PhonePlusApp(vm: DialerViewModel) {
     }
     val requestDefaultDialer = { roleLauncher.launch(defaultDialerRequestIntent(context)) }
 
-    // First launch: ask for the dialer role (which pre-grants most permissions), then the rest.
-    LaunchedEffect(Unit) {
+    // Once onboarding is finished, ask for the dialer role (if still needed) and missing permissions.
+    LaunchedEffect(settings.hasCompletedOnboarding) {
+        if (!settings.hasCompletedOnboarding) return@LaunchedEffect
         if (!vm.isDefaultDialer.value) requestDefaultDialer() else requestMissingPermissions()
     }
     LifecycleResumeEffect(Unit) {
@@ -122,7 +128,11 @@ fun PhonePlusApp(vm: DialerViewModel) {
         onPauseOrDispose { }
     }
 
-    BackHandler(enabled = vm.backStack.size > 1 || vm.dialpadOpen) { vm.back() }
+    BackHandler(enabled = settings.hasCompletedOnboarding && (vm.backStack.size > 1 || vm.dialpadOpen)) { vm.back() }
+
+    val adaptive = currentWindowAdaptiveInfoV2()
+    val isLargeScreen = adaptive.windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND) &&
+        adaptive.windowSizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
 
     val glass = LocalGlass.current
     val appHaze = rememberHazeState()
@@ -153,6 +163,27 @@ fun PhonePlusApp(vm: DialerViewModel) {
         }
         CompositionLocalProvider(LocalGlass provides glass.copy(hazeState = if (glass.active) appHaze else null)) {
             AppContent(vm, contactsGranted, requestMissingPermissions, requestDefaultDialer, glass.active)
+        }
+
+        // First-run Welcome Setup Screen (mirrors LauncherMaterialPlus; also re-openable from Settings)
+        AnimatedVisibility(
+            visible = !settings.hasCompletedOnboarding,
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            WelcomeOnboardingScreen(
+                settings = settings,
+                isDefaultDialer = isDefaultDialer,
+                hasContactsPermission = contactsGranted,
+                isLargeScreen = isLargeScreen,
+                onSelectDesignSystem = vm::setDesignSystem,
+                onSelectDarkTheme = vm::setDarkTheme,
+                onSetHueBackground = vm::setHueBackground,
+                onSetGrayscaleCallerPhoto = vm::setGrayscaleCallerPhoto,
+                onRequestDefaultDialer = requestDefaultDialer,
+                onRequestPermissions = requestMissingPermissions,
+                onComplete = { vm.setOnboardingCompleted(true) },
+            )
         }
     }
 }

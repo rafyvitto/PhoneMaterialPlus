@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material.icons.outlined.CropSquare
 import androidx.compose.material.icons.filled.Accessibility
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.filled.Block
@@ -355,13 +356,22 @@ fun SettingsScreen(vm: DialerViewModel, onBack: () -> Unit, onRequestDefaultDial
 
             // ---- About -------------------------------------------------------------------------
             SectionHeader("About")
-            NavRow(
-                0,
-                1,
-                Icons.Filled.Info,
-                "About $appName",
-                "Version ${runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1.0"} · App updates, GitHub & credits",
-            ) { vm.navigate(Route.About) }
+            ExpressiveSegmentedColumn {
+                NavRow(
+                    0,
+                    2,
+                    Icons.Filled.AutoAwesome,
+                    "Welcome & setup guide",
+                    "Tour, design system, restricted settings & usage access walkthrough",
+                ) { vm.setOnboardingCompleted(false) }
+                NavRow(
+                    1,
+                    2,
+                    Icons.Filled.Info,
+                    "About $appName",
+                    "Version ${runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1.0"} · App updates, GitHub & credits",
+                ) { vm.navigate(Route.About) }
+            }
         }
     }
 }

@@ -129,7 +129,7 @@ class ContactsRepository(private val context: Context) {
             resolver.query(
                 uri,
                 arrayOf(
-                    ContactsContract.PhoneLookup._ID,
+                    ContactsContract.PhoneLookup.CONTACT_ID,
                     ContactsContract.PhoneLookup.LOOKUP_KEY,
                     ContactsContract.PhoneLookup.DISPLAY_NAME,
                     ContactsContract.PhoneLookup.PHOTO_URI,
@@ -141,16 +141,31 @@ class ContactsRepository(private val context: Context) {
                 null,
             )?.use { c ->
                 if (!c.moveToFirst()) return@use null
+                val contactId = c.getLong(0)
+                val lookupKey = c.getString(1)
+                val name = c.getString(2) ?: return@use null
+                val rawPhotoUri = c.getString(3)
+                val bestPhotoUri = CallerPhotoLoader.resolveBestLocalPhotoUri(
+                    context = context,
+                    contactId = contactId,
+                    lookupKey = lookupKey,
+                    fallbackUri = rawPhotoUri,
+                )?.toString() ?: rawPhotoUri
                 ContactMatch(
-                    contactId = c.getLong(0),
-                    lookupKey = c.getString(1),
-                    name = c.getString(2) ?: return@use null,
-                    photoUri = c.getString(3),
+                    contactId = contactId,
+                    lookupKey = lookupKey,
+                    name = name,
+                    photoUri = bestPhotoUri,
                     label = Phone.getTypeLabel(context.resources, c.getInt(4), c.getString(5)).toString(),
                 )
             }
         }.getOrNull()
         lookupCache.put(number, Optional(match))
         return match
+    }
+
+    /** Clears a cached lookup so incoming calls pick up newly synced high-resolution photos. */
+    fun invalidateLookup(number: String?) {
+        if (!number.isNullOrBlank()) lookupCache.remove(number)
     }
 }

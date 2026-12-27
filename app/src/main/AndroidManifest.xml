@@ -40,6 +40,9 @@
         <package android:name="com.tmobile.vvm.application" />
         <!-- Shizuku / Shizuku-Next (same package name), used for optional call recording. -->
         <package android:name="moe.shizuku.privileged.api" />
+        <!-- Google Contacts sync adapter: request full-resolution display photos on demand. -->
+        <package android:name="com.google.android.syncadapters.contacts" />
+        <package android:name="com.google.android.gms" />
     </queries>
 
     <application

@@ -43,6 +43,7 @@ data class CallInfo(
     val numberLabel: String?,
     val location: String?,
     val contactId: Long?,
+    val lookupKey: String? = null,
     val isConference: Boolean,
     val childIds: List<String>,
     val parentId: String?,
@@ -199,12 +200,16 @@ object CallManager {
     private fun resolveContact(call: Call) {
         val ctx = appContext ?: return
         val number = call.number()
-        if (number.isBlank() || matches.containsKey(number)) return
-        matches[number] = null
+        if (number.isBlank()) return
+        // Refresh on every new call so recently synced high-res caller photos are picked up
+        // (existing cached match stays visible immediately until the fresh lookup completes).
+        ctx.appContainer.contacts.invalidateLookup(number)
         scope.launch {
             val match = ctx.appContainer.contacts.lookup(number)
             matches[number] = match
-            locations[number] = PhoneNumbers.geocode(ctx, number)
+            if (!locations.containsKey(number)) {
+                locations[number] = PhoneNumbers.geocode(ctx, number)
+            }
             publish()
         }
     }
@@ -256,6 +261,7 @@ object CallManager {
             numberLabel = match?.label,
             location = locations[number],
             contactId = match?.contactId,
+            lookupKey = match?.lookupKey,
             isConference = d.hasProperty(Call.Details.PROPERTY_CONFERENCE),
             childIds = children.mapNotNull { callIds[it] },
             parentId = parent?.let { callIds[it] },

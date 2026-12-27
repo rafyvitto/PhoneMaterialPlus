@@ -40,6 +40,8 @@ data class AppSettings(
     val callRecording: Boolean = false,
     /** Start recording automatically when a call connects. */
     val autoRecord: AutoRecord = AutoRecord.OFF,
+    /** Whether the user has completed or skipped the first-run welcome onboarding wizard. */
+    val hasCompletedOnboarding: Boolean = false,
 ) {
     companion object {
         val DEFAULT_QUICK_RESPONSES = listOf(
@@ -73,6 +75,7 @@ class SettingsRepository(private val context: Context) {
         val nearbyPlaces = booleanPreferencesKey("nearby_places")
         val callRecording = booleanPreferencesKey("call_recording")
         val autoRecord = stringPreferencesKey("auto_record")
+        val onboardingCompleted = booleanPreferencesKey("onboarding_completed")
     }
 
     val settings: Flow<AppSettings> = context.settingsStore.data.map { it.toSettings() }
@@ -113,6 +116,7 @@ class SettingsRepository(private val context: Context) {
         nearbyPlaces = this[Keys.nearbyPlaces] ?: false,
         callRecording = this[Keys.callRecording] ?: false,
         autoRecord = AutoRecord.fromKey(this[Keys.autoRecord]),
+        hasCompletedOnboarding = this[Keys.onboardingCompleted] ?: false,
     )
 
     suspend fun setDarkTheme(option: DarkThemeOption) = context.settingsStore.edit { it[Keys.darkTheme] = option.key }
@@ -133,6 +137,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setNearbyPlaces(value: Boolean) = context.settingsStore.edit { it[Keys.nearbyPlaces] = value }
     suspend fun setCallRecording(value: Boolean) = context.settingsStore.edit { it[Keys.callRecording] = value }
     suspend fun setAutoRecord(value: AutoRecord) = context.settingsStore.edit { it[Keys.autoRecord] = value.key }
+    suspend fun setOnboardingCompleted(value: Boolean) = context.settingsStore.edit { it[Keys.onboardingCompleted] = value }
     suspend fun setScreenUnknown(action: ScreenAction) = context.settingsStore.edit { it[Keys.screenUnknown] = action.key }
     suspend fun setScreenSpoofed(action: ScreenAction) = context.settingsStore.edit { it[Keys.screenSpoofed] = action.key }
     suspend fun setScreenPrivate(action: ScreenAction) = context.settingsStore.edit { it[Keys.screenPrivate] = action.key }

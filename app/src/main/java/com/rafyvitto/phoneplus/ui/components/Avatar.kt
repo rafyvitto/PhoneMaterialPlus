@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -67,6 +68,7 @@ fun ContactAvatar(
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 colorFilter = if (grayscale) GrayscaleFilter else null,
+                filterQuality = FilterQuality.High,
                 modifier = Modifier.fillMaxSize(),
                 loading = { fallback() },
                 error = { fallback() },
