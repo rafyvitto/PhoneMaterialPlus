@@ -27,6 +27,10 @@
 
 ## Screenshots
 
+<p align="center">
+  <img src="docs/showcase.gif" width="760" alt="PhoneMaterial+ feature showcase animation" />
+</p>
+
 > Contact photos, names and phone numbers have been blurred for privacy.
 
 | Material 3 Expressive | Liquid Glass | Material 3 Frosted | Settings |
