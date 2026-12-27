@@ -189,14 +189,15 @@ internal fun GlassNavBar(selected: HomeTab, badges: TabBadges, onSelect: (HomeTa
         ) {
             val itemWidth = maxWidth / TABS.size
             val indicatorX by animateDpAsState(itemWidth * selectedIndex, M3ExpressiveMotion.defaultSpatial(), label = "navIndicator")
+            val indicatorBorder = glassBorder(glass, emphasized = glass.isAurora)
             Box(
                 Modifier
                     .offset { androidx.compose.ui.unit.IntOffset(indicatorX.roundToPx(), 0) }
                     .width(itemWidth)
                     .fillMaxHeight()
                     .clip(indicatorShape)
-                    .background(glass.tint(cs.secondaryContainer))
-                    .then(glassBorder(glass)?.let { Modifier.border(it, indicatorShape) } ?: Modifier),
+                    .background(if (glass.isAurora) cs.primaryContainer else glass.tint(cs.secondaryContainer))
+                    .then(indicatorBorder?.let { Modifier.border(it, indicatorShape) } ?: Modifier),
             )
             Row(Modifier.fillMaxSize()) {
                 TABS.forEach { spec ->

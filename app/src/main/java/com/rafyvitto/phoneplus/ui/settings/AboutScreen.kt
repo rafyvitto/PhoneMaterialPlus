@@ -30,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.BugReport
@@ -95,7 +96,11 @@ private const val KOFI_URL = "https://ko-fi.com/rafyvitto"
  * GitHub buttons, the GitHub Releases update card, and a link to the Credits sub-page.
  */
 @Composable
-fun AboutScreen(onBack: () -> Unit, onOpenCredits: () -> Unit) {
+fun AboutScreen(
+    onBack: () -> Unit,
+    onOpenCredits: () -> Unit,
+    onOpenWelcome: () -> Unit,
+) {
     val context = LocalContext.current
     val versionName = remember { installedVersion(context) }
     val scope = rememberCoroutineScope()
@@ -120,6 +125,7 @@ fun AboutScreen(onBack: () -> Unit, onOpenCredits: () -> Unit) {
             DeveloperCard(versionName)
             UpdateCard(versionName, status, onCheck = ::check)
             SupportCard()
+            WelcomeGuideEntryCard(onClick = onOpenWelcome)
             CreditsEntryCard(onClick = onOpenCredits)
         }
     }
@@ -144,6 +150,32 @@ fun CreditsScreen(onBack: () -> Unit) {
                 modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
             )
             CREDITS.forEach { CreditCard(it) }
+        }
+    }
+}
+
+/** Row on About that re-opens the welcome & setup guide. */
+@Composable
+private fun WelcomeGuideEntryCard(onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    AboutCard(shape = RoundedCornerShape(24.dp), onClick = onClick) {
+        Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+            ExpressiveHeroBadge(
+                Icons.Filled.AutoAwesome,
+                size = 48.dp,
+                shape = M3ExpressivePolygons.Cookie9Sided,
+                containerColor = cs.primaryContainer,
+                contentColor = cs.onPrimaryContainer,
+            )
+            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                Text("Welcome & setup guide", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "Tour, design system, restricted settings & usage access walkthrough",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
+                )
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = cs.onSurfaceVariant)
         }
     }
 }

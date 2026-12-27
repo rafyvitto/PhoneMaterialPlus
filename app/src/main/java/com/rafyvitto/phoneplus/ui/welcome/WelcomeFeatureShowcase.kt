@@ -131,13 +131,13 @@ internal object WelcomeFeatureShowcaseCatalog {
     fun buildFeatures(): List<WelcomeShowcaseFeature> = listOf(
         WelcomeShowcaseFeature(
             id = WelcomeShowcaseFeatureId.DESIGN_SYSTEMS,
-            chipLabel = "Glass & Frost",
+            chipLabel = "Aurora & Glass",
             eyebrow = "DESIGN SYSTEMS",
-            title = "Liquid Glass & M3 Frosted",
-            description = "AGSL refractive rims that react as you tilt your phone, silky Haze 2 blur, and solid Material 3 Expressive surfaces.",
-            badgeIcon = Icons.Default.BlurOn,
+            title = "Aurora Expressive & Glass",
+            description = "Velvet plum Aurora surfaces with orchid-cyan rims and scalloped badges, plus AGSL Liquid Glass and M3 Frosted.",
+            badgeIcon = Icons.Default.AutoAwesome,
             badgeShape = M3ExpressivePolygons.Cookie9Sided,
-            highlights = listOf("AGSL Refraction", "Haze 2 Blur", "Tilt Specular Rim"),
+            highlights = listOf("Aurora Expressive", "Liquid Glass", "M3 Frosted"),
         ),
         WelcomeShowcaseFeature(
             id = WelcomeShowcaseFeatureId.INCOMING_CALLS,
@@ -618,18 +618,16 @@ private fun DesignSystemsRender(phase: Float) {
             }
         }
 
-        // Material 3 Frosted preview card
+        // Aurora Expressive preview card
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(22.dp))
-                .background(cs.surfaceContainerHigh.copy(alpha = 0.86f))
+                .background(com.rafyvitto.phoneplus.ui.theme.AuroraColors.Card)
                 .border(
-                    width = 1.2.dp,
-                    brush = Brush.verticalGradient(
-                        listOf(Color.White.copy(alpha = 0.65f), cs.outlineVariant.copy(alpha = 0.30f)),
-                    ),
+                    width = 1.4.dp,
+                    brush = com.rafyvitto.phoneplus.ui.theme.auroraAccentBrush(dark = true, alpha = 0.85f),
                     shape = RoundedCornerShape(22.dp),
                 )
                 .padding(12.dp),
@@ -638,12 +636,19 @@ private fun DesignSystemsRender(phase: Float) {
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                Surface(shape = CircleShape, color = cs.secondaryContainer) {
+                Surface(
+                    shape = CircleShape,
+                    color = com.rafyvitto.phoneplus.ui.theme.AuroraColors.Cookie,
+                    border = BorderStroke(
+                        0.9.dp,
+                        com.rafyvitto.phoneplus.ui.theme.auroraAccentBrush(dark = true, alpha = 0.72f),
+                    ),
+                ) {
                     Text(
-                        text = "M3 Frosted",
+                        text = "Aurora",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = cs.onSecondaryContainer,
+                        color = Color.White,
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                     )
                 }
@@ -654,8 +659,11 @@ private fun DesignSystemsRender(phase: Float) {
                     repeat(2) { idx ->
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = cs.surfaceContainerHighest.copy(alpha = 0.85f),
-                            border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.32f)),
+                            color = com.rafyvitto.phoneplus.ui.theme.AuroraColors.Surface,
+                            border = BorderStroke(
+                                0.8.dp,
+                                com.rafyvitto.phoneplus.ui.theme.auroraAccentBrush(dark = true, alpha = 0.45f),
+                            ),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(42.dp),
@@ -663,18 +671,32 @@ private fun DesignSystemsRender(phase: Float) {
                             Box(contentAlignment = Alignment.Center) {
                                 Box(
                                     modifier = Modifier
-                                        .size(20.dp)
-                                        .clip(if (idx == 0) M3ExpressivePolygons.Clover4Leaf else CircleShape)
-                                        .background(if (idx == 0) cs.secondary else cs.tertiary),
-                                )
+                                        .size(22.dp)
+                                        .clip(if (idx == 0) M3ExpressivePolygons.Cookie9Sided else M3ExpressivePolygons.Clover4Leaf)
+                                        .background(com.rafyvitto.phoneplus.ui.theme.AuroraColors.Cookie),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (idx == 0) com.rafyvitto.phoneplus.ui.theme.AuroraColors.Orchid
+                                                else com.rafyvitto.phoneplus.ui.theme.AuroraColors.Cyan,
+                                            ),
+                                    )
+                                }
                             }
                         }
                     }
                 }
                 Surface(
                     shape = CircleShape,
-                    color = cs.surfaceContainerHighest.copy(alpha = 0.90f),
-                    border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.38f)),
+                    color = com.rafyvitto.phoneplus.ui.theme.AuroraColors.Surface,
+                    border = BorderStroke(
+                        0.9.dp,
+                        com.rafyvitto.phoneplus.ui.theme.auroraAccentBrush(dark = true, alpha = 0.65f),
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(30.dp),
@@ -684,8 +706,13 @@ private fun DesignSystemsRender(phase: Float) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(14.dp), tint = cs.primary)
-                        Text("Search contacts", fontSize = 10.sp, color = cs.onSurfaceVariant)
+                        Icon(
+                            Icons.Default.Search,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                            tint = com.rafyvitto.phoneplus.ui.theme.AuroraColors.Cyan,
+                        )
+                        Text("Search contacts", fontSize = 10.sp, color = Color(0xFFB8AECB), maxLines = 1)
                     }
                 }
             }
@@ -721,7 +748,7 @@ private fun IncomingCallRender(phase: Float) {
                     ),
                 )
                 .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(22.dp))
-                .padding(10.dp),
+                .padding(horizontal = 8.dp, vertical = 10.dp),
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
@@ -729,8 +756,21 @@ private fun IncomingCallRender(phase: Float) {
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Alex Rivera", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    Text("HD · Mobile", fontSize = 9.sp, color = Color.White.copy(alpha = 0.72f))
+                    Text(
+                        "Alex Rivera",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        "HD · Mobile",
+                        fontSize = 9.sp,
+                        color = Color.White.copy(alpha = 0.72f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
                 Box(contentAlignment = Alignment.Center) {
                     Box(
@@ -749,22 +789,48 @@ private fun IncomingCallRender(phase: Float) {
                         Icon(Icons.Default.Call, contentDescription = null, tint = CallColors.Answer, modifier = Modifier.size(18.dp))
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Box(
                         modifier = Modifier
+                            .weight(1f)
                             .clip(CircleShape)
                             .background(CallColors.HangUp)
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                            .padding(horizontal = 4.dp, vertical = 5.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text("Decline", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text(
+                            "Decline",
+                            fontSize = 8.5.sp,
+                            lineHeight = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                     Box(
                         modifier = Modifier
+                            .weight(1f)
                             .clip(CircleShape)
                             .background(CallColors.Message)
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                            .padding(horizontal = 4.dp, vertical = 5.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text("Message", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text(
+                            "Message",
+                            fontSize = 8.5.sp,
+                            lineHeight = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }

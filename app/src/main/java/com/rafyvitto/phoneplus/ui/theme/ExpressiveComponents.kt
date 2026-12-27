@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -154,6 +155,7 @@ fun ExpressiveButton(
             variant == ExpressiveButtonVariant.OUTLINED ->
                 BorderStroke(1.dp, if (enabled) cs.outline else cs.onSurface.copy(alpha = 0.12f))
             realGlass -> null // the glass bevel / lens rim draws the edge
+            glass.isAurora -> glassBorder(glass, emphasized = variant == ExpressiveButtonVariant.FILLED)
             else -> glassBorder(glass)
         },
         modifier = modifier
@@ -270,6 +272,8 @@ fun <T> ExpressiveConnectedButtonGroup(
                 when {
                     glass.active && checked -> glass.tint(MaterialTheme.colorScheme.primaryContainer)
                     glass.active -> Color.Transparent
+                    glass.isAurora && checked -> MaterialTheme.colorScheme.primaryContainer
+                    glass.isAurora -> MaterialTheme.colorScheme.surfaceContainerLow
                     checked -> MaterialTheme.colorScheme.primary
                     else -> MaterialTheme.colorScheme.surfaceContainerHigh
                 },
@@ -280,6 +284,8 @@ fun <T> ExpressiveConnectedButtonGroup(
                 when {
                     glass.active && checked -> MaterialTheme.colorScheme.onPrimaryContainer
                     glass.active -> MaterialTheme.colorScheme.onSurface
+                    glass.isAurora && checked -> MaterialTheme.colorScheme.onPrimaryContainer
+                    glass.isAurora -> MaterialTheme.colorScheme.onSurfaceVariant
                     checked -> MaterialTheme.colorScheme.onPrimary
                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                 },
@@ -292,6 +298,7 @@ fun <T> ExpressiveConnectedButtonGroup(
                 topEnd = endCorner,
                 bottomEnd = endCorner,
             )
+            val auroraSegBorder = if (glass.isAurora) glassBorder(glass, emphasized = checked) else null
             Box(
                 modifier = Modifier
                     .weight(animatedWeight.coerceAtLeast(0.5f))
@@ -304,6 +311,7 @@ fun <T> ExpressiveConnectedButtonGroup(
                         },
                     )
                     .background(bg)
+                    .then(if (auroraSegBorder != null) Modifier.border(auroraSegBorder, shape) else Modifier)
                     .semantics { selected = checked }
                     .pointerInput(item.value, index) {
                         detectTapGestures(
@@ -361,10 +369,28 @@ fun ExpressiveSwitch(
     )
     val thumbProgress by animateFloatAsState(if (checked) 1f else 0f, M3ExpressiveMotion.fastSpatial(), label = "thumbPos")
     val cs = MaterialTheme.colorScheme
+    val glass = LocalGlass.current
+    val auroraChecked = glass.isAurora && checked
     val trackColor by animateColorAsState(if (checked) cs.primary else cs.surfaceContainerHighest, M3ExpressiveMotion.fastEffects(), label = "track")
     val borderColor by animateColorAsState(if (checked) Color.Transparent else cs.outline, M3ExpressiveMotion.fastEffects(), label = "border")
-    val thumbColor by animateColorAsState(if (checked) cs.onPrimary else cs.outline, M3ExpressiveMotion.fastEffects(), label = "thumb")
-    val iconColor by animateColorAsState(if (checked) cs.primary else cs.surfaceContainerHighest, M3ExpressiveMotion.fastEffects(), label = "icon")
+    val thumbColor by animateColorAsState(
+        when {
+            auroraChecked -> if (glass.dark) AuroraColors.Surface else Color.White
+            checked -> cs.onPrimary
+            else -> cs.outline
+        },
+        M3ExpressiveMotion.fastEffects(),
+        label = "thumb",
+    )
+    val iconColor by animateColorAsState(
+        when {
+            auroraChecked -> if (glass.dark) AuroraColors.Cyan else AuroraColors.LightOrchid
+            checked -> cs.primary
+            else -> cs.surfaceContainerHighest
+        },
+        M3ExpressiveMotion.fastEffects(),
+        label = "icon",
+    )
 
     val density = LocalDensity.current
     val trackWidth = 52.dp
@@ -396,9 +422,17 @@ fun ExpressiveSwitch(
     ) {
         Surface(
             shape = CircleShape,
-            color = trackColor,
+            color = if (auroraChecked) Color.Transparent else trackColor,
             border = if (checked) null else BorderStroke(2.dp, borderColor),
-            modifier = Modifier.size(width = trackWidth, height = 32.dp),
+            modifier = Modifier
+                .size(width = trackWidth, height = 32.dp)
+                .then(
+                    if (auroraChecked) {
+                        Modifier.clip(CircleShape).background(auroraAccentBrush(dark = glass.dark))
+                    } else {
+                        Modifier
+                    },
+                ),
         ) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
                 Box(
@@ -462,8 +496,8 @@ fun ExpressiveSegmentedRow(
         shape = shape,
         color = if (accentGlass) Color.Transparent else bg,
         contentColor = fg,
-        // Frosted / Liquid Glass: hairline rim + soft sheen behind the see-through fill.
-        border = if (accentGlass) null else glassBorder(glass),
+        // Frosted / Liquid Glass / Aurora: hairline or orchid-cyan rim + soft sheen behind fill.
+        border = if (accentGlass) null else glassBorder(glass, emphasized = selected),
         modifier = modifier
             .fillMaxWidth()
             .then(
@@ -620,10 +654,11 @@ fun ExpressiveHeroBadge(
     containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
 ) {
+    val resolvedShape = resolveBadgeShape(LocalGlass.current, shape)
     Box(
         modifier = modifier
             .size(size)
-            .clip(shape)
+            .clip(resolvedShape)
             .background(containerColor),
         contentAlignment = Alignment.Center,
     ) {

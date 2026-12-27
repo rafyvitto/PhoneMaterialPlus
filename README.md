@@ -6,7 +6,7 @@
 
 <p align="center">
   A full replacement phone (dialer) app for Android, built with Jetpack Compose and Material 3 Expressive,<br/>
-  with optional <b>Material 3 Frosted</b> and <b>Liquid Glass</b> design systems.
+  with signature <b>Aurora Expressive</b>, <b>Material 3 Frosted</b>, and <b>Liquid Glass</b> design systems.
 </p>
 
 <p align="center">
@@ -156,11 +156,12 @@ Settings → Calls → Call recording. Off by default.
 - International number formatting.
 
 ### Design & customization
-- **Three design systems** (Settings → Appearance → Design system):
+- **Four design systems** (Settings → Appearance → Design system):
+  - **Aurora Expressive:** signature velvet plum surfaces (`#181326` / `#211A36`), scalloped M3E Cookie medallions (`#352B56`), luminous orchid-to-cyan gradient rims with adjustable **Aurora rim glow**, and a **Scalloped M3E badges** toggle.
   - **Material 3 Expressive:** solid tonal surfaces, the default.
   - **Material 3 Frosted:** milky frosted acrylic with a bevel over a soft color backdrop.
   - **Liquid Glass:** clear glass that bends what's behind it, with rim highlights that follow the tilt of your phone.
-- On the glass designs, the search bar, dialpad, floating navigation bar, buttons, filters and list rows are real blurred glass over the content scrolling underneath.
+- On the glass and Aurora designs, the search bar, dialpad, floating navigation bar, buttons, filters and list rows use floating pill chrome over the backdrop.
 - **Light / Dark / System** theme.
 - **Accent color:** wallpaper (dynamic) or a choice of preset colors, with **color styles** such as Tonal Spot, Vibrant and Expressive.
 - **Search & navigation bar shape:** rounded (pill) or squared corners.
@@ -179,7 +180,7 @@ Settings → Calls → Call recording. Off by default.
 - Display options: sort contacts by last name, show caller location, black & white caller photo.
 - Calls: blocked numbers, spam & call screening, voicemail, call recording, editable quick responses, calling accounts (SIMs, Wi-Fi calling, call forwarding), sounds and vibration, accessibility (TTY, hearing aids, RTT).
 - Dialpad tones and haptics.
-- **About:** developer card with GitHub links, a **Support development** card with a **Support me on Ko-fi** button, a **Credits** page, and a built-in **update checker**. It looks for newer releases (including alpha pre-releases) on GitHub when you open About, shows the release notes, and downloads the new APK in your browser.
+- **About:** developer card with GitHub links, a **Support development** card with a **Support me on Ko-fi** button, the **Welcome & setup guide** walkthrough, a **Credits** page, and a built-in **update checker**. It looks for newer releases (including alpha pre-releases) on GitHub when you open About, shows the release notes, and downloads the new APK in your browser.
 
 ### Not included (yet)
 - **Visual voicemail inside the app** (message list and playback): not planned for now. Carriers like T-Mobile US only allow it in their own app or system phone apps, so PhoneMaterial+ hands off to the carrier's app instead (see [Voicemail](#voicemail)).

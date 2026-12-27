@@ -1,17 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Themed (Material You) icon: the handset + "+" from the PhoneMaterial+ artwork as one shape. -->
+<!-- Themed (Material You) icon: 12-sided expressive cookie badge with outlined handset + "+". -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Subtle tonal 12-lobe scalloped M3 Expressive cookie seat -->
+    <path
+        android:fillAlpha="0.22"
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M83.70,54.00 L82.49,56.49 L80.00,58.58 L78.44,60.55 L78.81,63.03 L79.92,66.09 L79.72,68.85 L77.43,70.40 L74.22,70.97 L71.89,71.89 L70.97,74.22 L70.40,77.43 L68.85,79.72 L66.09,79.92 L63.03,78.81 L60.55,78.44 L58.58,80.00 L56.49,82.49 L54.00,83.70 L51.51,82.49 L49.42,80.00 L47.45,78.44 L44.97,78.81 L41.91,79.92 L39.15,79.72 L37.60,77.43 L37.03,74.22 L36.11,71.89 L33.78,70.97 L30.57,70.40 L28.28,68.85 L28.08,66.09 L29.19,63.03 L29.56,60.55 L28.00,58.58 L25.51,56.49 L24.30,54.00 L25.51,51.51 L28.00,49.42 L29.56,47.45 L29.19,44.97 L28.08,41.91 L28.28,39.15 L30.57,37.60 L33.78,37.03 L36.11,36.11 L37.03,33.78 L37.60,30.57 L39.15,28.28 L41.91,28.08 L44.97,29.19 L47.45,29.56 L49.42,28.00 L51.51,25.51 L54.00,24.30 L56.49,25.51 L58.58,28.00 L60.55,29.56 L63.03,29.19 L66.09,28.08 L68.85,28.28 L70.40,30.57 L70.97,33.78 L71.89,36.11 L74.22,37.03 L77.43,37.60 L79.72,39.15 L79.92,41.91 L78.81,44.97 L78.44,47.45 L80.00,49.42 L82.49,51.51 Z" />
+    <!-- Outlined handset + rounded "+" matching the M3 Expressive monochrome design -->
     <group
-        android:scaleX="2"
-        android:scaleY="2"
-        android:translateX="30"
-        android:translateY="30">
+        android:scaleX="1.75"
+        android:scaleY="1.75"
+        android:translateX="33"
+        android:translateY="33">
         <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M20,15.5c-1.25,0 -2.45,-0.2 -3.57,-0.57 -0.35,-0.11 -0.74,-0.03 -1.02,0.24l-2.2,2.2c-2.83,-1.44 -5.15,-3.75 -6.59,-6.59l2.2,-2.21c0.28,-0.26 0.36,-0.65 0.25,-1C8.7,6.45 8.5,5.25 8.5,4c0,-0.55 -0.45,-1 -1,-1H4c-0.55,0 -1,0.45 -1,1 0,9.39 7.61,17 17,17 0.55,0 1,-0.45 1,-1v-3.5c0,-0.55 -0.45,-1 -1,-1zM21,6h-3V3h-2v3h-3v2h3v3h2V8h3z" />
+            android:fillColor="#00000000"
+            android:pathData="M19.5,15.2c-1.15,0 -2.28,-0.19 -3.32,-0.54 -0.34,-0.11 -0.71,-0.02 -0.97,0.23l-2.08,2.08c-2.68,-1.37 -4.87,-3.56 -6.24,-6.24l2.08,-2.08c0.26,-0.25 0.34,-0.63 0.23,-0.97C8.85,6.64 8.66,5.51 8.66,4.36c0,-0.52 -0.43,-0.95 -0.95,-0.95H4.45c-0.52,0 -0.95,0.43 -0.95,0.95 0,8.9 7.21,16.11 16.11,16.11 0.52,0 0.95,-0.43 0.95,-0.95v-3.26c0,-0.52 -0.43,-0.95 -0.95,-0.95z"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="1.45" />
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M17,3.5V10.5M13.5,7H20.5"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeWidth="1.6" />
     </group>
 </vector>

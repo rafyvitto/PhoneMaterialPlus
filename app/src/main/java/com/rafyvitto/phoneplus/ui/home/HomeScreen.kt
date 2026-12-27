@@ -153,13 +153,15 @@ fun HomeScreen(
         voicemail = if (voicemail.waiting) voicemail.total ?: -1 else 0,
     )
 
-    HomeNavigationFrame(glassActive = glass.active, selected = shownTab, badges = badges, onSelect = selectTab) {
+    val floatingChrome = glass.usesFloatingChrome
+    val transparentBackdrop = glass.active || (glass.isAurora && com.rafyvitto.phoneplus.ui.theme.LocalHueBackground.current)
+    HomeNavigationFrame(glassActive = floatingChrome, selected = shownTab, badges = badges, onSelect = selectTab) {
         Box(Modifier.fillMaxSize()) {
             Scaffold(
-                containerColor = MaterialTheme.colorScheme.surface,
-                // Glass designs: floating glass tab bar; the lists scroll (and blur) underneath it.
+                containerColor = if (transparentBackdrop) Color.Transparent else MaterialTheme.colorScheme.surface,
+                // Glass & Aurora designs: floating pill tab bar over the content.
                 bottomBar = {
-                    if (glass.active) GlassNavBar(selected = shownTab, badges = badges, onSelect = selectTab, squared = settings.squareBars)
+                    if (floatingChrome) GlassNavBar(selected = shownTab, badges = badges, onSelect = selectTab, squared = settings.squareBars)
                 },
                 topBar = {
                     Column(Modifier.statusBarsPadding()) {
@@ -186,7 +188,7 @@ fun HomeScreen(
                         enter = scaleIn(M3ExpressiveMotion.fastSpatial()) + fadeIn(),
                         exit = scaleOut(M3ExpressiveMotion.fastSpatial()) + fadeOut(),
                     ) {
-                        if (glass.active) {
+                        if (floatingChrome) {
                             GlassDialpadFab(onClick = { vm.showDialpad() })
                         } else {
                             MediumFloatingActionButton(
@@ -367,7 +369,11 @@ private fun SearchPill(
             .clickable(onClick = onSearch),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 20.dp, end = 4.dp)) {
-            Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(
+                Icons.Filled.Search,
+                contentDescription = null,
+                tint = if (LocalGlass.current.isAurora) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Text(
                 "Search contacts",
                 style = MaterialTheme.typography.bodyLarge,

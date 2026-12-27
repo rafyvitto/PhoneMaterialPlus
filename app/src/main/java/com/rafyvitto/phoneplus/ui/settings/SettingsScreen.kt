@@ -7,15 +7,19 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -58,6 +62,9 @@ import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -210,6 +217,7 @@ fun SettingsScreen(vm: DialerViewModel, onBack: () -> Unit, onRequestDefaultDial
                     ) {
                         SettingIcon(
                             when (system) {
+                                DesignSystem.AURORA -> Icons.Filled.AutoAwesome
                                 DesignSystem.EXPRESSIVE -> Icons.Filled.Palette
                                 DesignSystem.FROSTED -> Icons.Filled.AcUnit
                                 DesignSystem.LIQUID -> Icons.Filled.WaterDrop
@@ -219,6 +227,35 @@ fun SettingsScreen(vm: DialerViewModel, onBack: () -> Unit, onRequestDefaultDial
                         SettingText(system.label, system.description, Modifier.weight(1f))
                         if (theme.designSystem == system) Icon(Icons.Filled.Check, contentDescription = "Selected")
                     }
+                }
+            }
+            if (theme.designSystem.isAurora) {
+                Spacer(Modifier.height(12.dp))
+                ExpressiveSegmentedColumn {
+                    AuroraRimGlowRow(
+                        index = 0,
+                        count = 3,
+                        value = theme.auroraRimGlow,
+                        onValueChange = vm::setAuroraRimGlow,
+                    )
+                    ToggleRow(
+                        1,
+                        3,
+                        Icons.Filled.AutoAwesome,
+                        "Scalloped M3E badges",
+                        "Use scalloped Cookie medallions in Settings & About",
+                        theme.scallopedBadges,
+                        vm::setScallopedBadges,
+                    )
+                    ToggleRow(
+                        2,
+                        3,
+                        Icons.Filled.Gradient,
+                        "Aurora backdrop glow",
+                        "Subtle orchid-cyan ambient glow over the velvet plum canvas",
+                        theme.hueBackground,
+                        vm::setHueBackground,
+                    )
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -238,7 +275,7 @@ fun SettingsScreen(vm: DialerViewModel, onBack: () -> Unit, onRequestDefaultDial
                 height = 48.dp,
             )
             Text(
-                if (theme.designSystem.isGlass) {
+                if (theme.designSystem.usesFloatingChrome) {
                     "Applies to the search bar and the floating navigation bar"
                 } else {
                     "Applies to the search bar (the navigation bar is the standard Material one on this design)"
@@ -258,42 +295,44 @@ fun SettingsScreen(vm: DialerViewModel, onBack: () -> Unit, onRequestDefaultDial
                     )
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Text(
-                "Accent color",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
-            )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
-            ) {
-                AccentColorOption.entries.forEach { option ->
-                    AccentSwatch(option, selected = theme.accent == option) { vm.setAccent(option) }
+            if (!theme.designSystem.isAurora) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "Accent color",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                ) {
+                    AccentColorOption.entries.forEach { option ->
+                        AccentSwatch(option, selected = theme.accent == option) { vm.setAccent(option) }
+                    }
                 }
-            }
-            Text(
-                theme.accent.label,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 12.dp, top = 4.dp),
-            )
-            Spacer(Modifier.height(12.dp))
-            ExpressiveSegmentedColumn {
-                ColorStyleOption.entries.forEachIndexed { i, style ->
-                    ExpressiveSegmentedRow(
-                        index = i,
-                        count = ColorStyleOption.entries.size,
-                        selected = theme.colorStyle == style,
-                        onClick = { vm.setColorStyle(style) },
-                    ) {
-                        StylePreview(style)
-                        SettingText(style.label, style.description, Modifier.weight(1f))
-                        if (theme.colorStyle == style) Icon(Icons.Filled.Check, contentDescription = "Selected")
+                Text(
+                    theme.accent.label,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 12.dp, top = 4.dp),
+                )
+                Spacer(Modifier.height(12.dp))
+                ExpressiveSegmentedColumn {
+                    ColorStyleOption.entries.forEachIndexed { i, style ->
+                        ExpressiveSegmentedRow(
+                            index = i,
+                            count = ColorStyleOption.entries.size,
+                            selected = theme.colorStyle == style,
+                            onClick = { vm.setColorStyle(style) },
+                        ) {
+                            StylePreview(style)
+                            SettingText(style.label, style.description, Modifier.weight(1f))
+                            if (theme.colorStyle == style) Icon(Icons.Filled.Check, contentDescription = "Selected")
+                        }
                     }
                 }
             }
@@ -359,17 +398,10 @@ fun SettingsScreen(vm: DialerViewModel, onBack: () -> Unit, onRequestDefaultDial
             ExpressiveSegmentedColumn {
                 NavRow(
                     0,
-                    2,
-                    Icons.Filled.AutoAwesome,
-                    "Welcome & setup guide",
-                    "Tour, design system, restricted settings & usage access walkthrough",
-                ) { vm.setOnboardingCompleted(false) }
-                NavRow(
                     1,
-                    2,
                     Icons.Filled.Info,
                     "About $appName",
-                    "Version ${runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1.0"} · App updates, GitHub & credits",
+                    "Version ${runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1.0"} · App updates, setup guide, GitHub & credits",
                 ) { vm.navigate(Route.About) }
             }
         }
@@ -377,18 +409,111 @@ fun SettingsScreen(vm: DialerViewModel, onBack: () -> Unit, onRequestDefaultDial
 }
 
 @Composable
+private fun AuroraRimGlowRow(
+    index: Int,
+    count: Int,
+    value: Float,
+    onValueChange: (Float) -> Unit,
+) {
+    val glass = com.rafyvitto.phoneplus.ui.theme.LocalGlass.current
+    val clamped = value.coerceIn(0f, 1f)
+    val pct = (clamped * 100f).roundToInt()
+    ExpressiveSegmentedRow(index = index, count = count) {
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Aurora rim glow",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    "$pct%",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.tertiary,
+                )
+            }
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(30.dp)
+                    .semantics { contentDescription = "Aurora rim glow $pct percent" }
+                    .pointerInput(Unit) {
+                        detectTapGestures { offset ->
+                            if (size.width > 0) onValueChange((offset.x / size.width).coerceIn(0f, 1f))
+                        }
+                    }
+                    .pointerInput(Unit) {
+                        detectHorizontalDragGestures { change, _ ->
+                            change.consume()
+                            if (size.width > 0) onValueChange((change.position.x / size.width).coerceIn(0f, 1f))
+                        }
+                    },
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                val trackHeight = 10.dp
+                val thumbWidth = 4.dp
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(trackHeight)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                ) {
+                    if (clamped > 0.005f) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(clamped)
+                                .height(trackHeight)
+                                .clip(CircleShape)
+                                .background(com.rafyvitto.phoneplus.ui.theme.auroraAccentBrush(dark = glass.dark)),
+                        )
+                    }
+                }
+                val usableWidth = (maxWidth - thumbWidth).coerceAtLeast(0.dp)
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset((usableWidth * clamped).roundToPx(), 0) }
+                        .size(width = thumbWidth, height = 26.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurface),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun SettingIcon(icon: ImageVector, highlighted: Boolean = false) {
+    val glass = com.rafyvitto.phoneplus.ui.theme.LocalGlass.current
+    val shape = com.rafyvitto.phoneplus.ui.theme.resolveBadgeShape(glass, M3ExpressivePolygons.Cookie9Sided)
+    val bg = when {
+        glass.isAurora && highlighted -> MaterialTheme.colorScheme.primaryContainer
+        highlighted -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.primaryContainer
+    }
+    val tint = when {
+        glass.isAurora && highlighted -> MaterialTheme.colorScheme.tertiary
+        highlighted -> MaterialTheme.colorScheme.onPrimary
+        else -> MaterialTheme.colorScheme.onPrimaryContainer
+    }
+    val rim = if (glass.isAurora && highlighted) com.rafyvitto.phoneplus.ui.theme.glassBorder(glass, emphasized = true) else null
     Box(
         modifier = Modifier
             .size(40.dp)
-            .clip(M3ExpressivePolygons.Cookie9Sided)
-            .background(if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer),
+            .clip(shape)
+            .background(bg)
+            .then(if (rim != null) Modifier.border(rim, shape) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             icon,
             contentDescription = null,
-            tint = if (highlighted) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
+            tint = tint,
             modifier = Modifier.size(20.dp),
         )
     }

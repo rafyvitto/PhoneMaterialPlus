@@ -58,9 +58,11 @@ fun PageScaffold(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val glass = com.rafyvitto.phoneplus.ui.theme.LocalGlass.current
+    val transparentBackdrop = glass.active || (glass.isAurora && com.rafyvitto.phoneplus.ui.theme.LocalHueBackground.current)
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = if (transparentBackdrop) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.surface,
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(title, fontWeight = FontWeight.Bold) },
@@ -75,8 +77,8 @@ fun PageScaffold(
                 actions = actions,
                 scrollBehavior = scrollBehavior,
                 colors = TopAppBarDefaults.topAppBarColors(
-                    // On glass the page itself is already a see-through veil; don't stack another.
-                    containerColor = if (com.rafyvitto.phoneplus.ui.theme.LocalGlass.current.active) {
+                    // On glass/aurora the root backdrop shines through; don't stack an opaque top bar fill.
+                    containerColor = if (transparentBackdrop) {
                         androidx.compose.ui.graphics.Color.Transparent
                     } else {
                         MaterialTheme.colorScheme.surface

@@ -178,7 +178,14 @@ private fun DialpadKey(
             }
             .clip(keyShape)
             .background(bg)
-            .then(if (glass.active) Modifier.glassSheen(glass).border(glassBorder(glass)!!, keyShape) else Modifier)
+            .then(
+                if (glass.active || glass.isAurora) {
+                    val border = glassBorder(glass)
+                    Modifier.glassSheen(glass).then(if (border != null) Modifier.border(border, keyShape) else Modifier)
+                } else {
+                    Modifier
+                },
+            )
             .drawBehind {
                 val p = ripple.value
                 if (p < 1f) {

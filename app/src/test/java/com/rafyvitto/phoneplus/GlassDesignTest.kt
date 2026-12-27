@@ -3,12 +3,16 @@ package com.rafyvitto.phoneplus
 import com.rafyvitto.phoneplus.ui.components.DialpadMotion
 import com.rafyvitto.phoneplus.ui.home.BarShapeMath
 import com.rafyvitto.phoneplus.ui.home.HomePagerMotion
+import com.rafyvitto.phoneplus.ui.theme.AuroraColors
+import com.rafyvitto.phoneplus.ui.theme.AuroraMath
 import com.rafyvitto.phoneplus.ui.theme.DesignSystem
 import com.rafyvitto.phoneplus.ui.theme.FrostedGlassMath
 import com.rafyvitto.phoneplus.ui.theme.GlassMath
 import com.rafyvitto.phoneplus.ui.theme.GlassSpec
 import com.rafyvitto.phoneplus.ui.theme.HueBlurMath
+import com.rafyvitto.phoneplus.ui.theme.buildAuroraColorScheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -19,6 +23,25 @@ class GlassDesignTest {
         DesignSystem.entries.forEach { assertEquals(it, DesignSystem.fromKey(it.key)) }
         assertEquals(DesignSystem.EXPRESSIVE, DesignSystem.fromKey(null))
         assertEquals(DesignSystem.EXPRESSIVE, DesignSystem.fromKey("bogus"))
+    }
+
+    @Test
+    fun auroraExpressiveHasSignaturePaletteAndSolidVelvetSurfaces() {
+        assertTrue(DesignSystem.AURORA.isAurora)
+        assertFalse(DesignSystem.AURORA.isGlass)
+        assertTrue(DesignSystem.AURORA.usesFloatingChrome)
+        for (dark in listOf(true, false)) {
+            GlassMath.surfaceAlphas(DesignSystem.AURORA, dark).forEach { assertEquals(1f, it, 0f) }
+        }
+        val darkScheme = buildAuroraColorScheme(useDark = true)
+        assertEquals(AuroraColors.Surface, darkScheme.surface)
+        assertEquals(AuroraColors.Card, darkScheme.surfaceContainerLow)
+        assertEquals(AuroraColors.Cookie, darkScheme.primaryContainer)
+        assertEquals(AuroraColors.Orchid, darkScheme.primary)
+        assertEquals(AuroraColors.Iris, darkScheme.secondary)
+        assertEquals(AuroraColors.Cyan, darkScheme.tertiary)
+        assertEquals(0f, AuroraMath.rimAlpha(0f, dark = true), 0f)
+        assertTrue(AuroraMath.rimAlpha(AuroraMath.DEFAULT_RIM_GLOW, dark = true, emphasized = true) > AuroraMath.rimAlpha(AuroraMath.DEFAULT_RIM_GLOW, dark = true, emphasized = false))
     }
 
     @Test

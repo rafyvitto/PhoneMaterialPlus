@@ -535,6 +535,7 @@ private fun WelcomeStyleStep(
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = when (active) {
+                            DesignSystem.AURORA -> Icons.Default.AutoAwesome
                             DesignSystem.EXPRESSIVE -> Icons.Default.Palette
                             DesignSystem.FROSTED -> Icons.Default.AcUnit
                             DesignSystem.LIQUID -> Icons.Default.WaterDrop
@@ -563,7 +564,8 @@ private fun WelcomeStyleStep(
 
     DesignSystem.entries.forEach { style ->
         val icon = when (style) {
-            DesignSystem.EXPRESSIVE -> Icons.Default.AutoAwesome
+            DesignSystem.AURORA -> Icons.Default.AutoAwesome
+            DesignSystem.EXPRESSIVE -> Icons.Default.Palette
             DesignSystem.FROSTED -> Icons.Default.AcUnit
             DesignSystem.LIQUID -> Icons.Default.WaterDrop
         }
@@ -603,11 +605,15 @@ private fun WelcomeStyleStep(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (active.isGlass) {
+            if (active.isGlass || active.isAurora) {
                 WelcomeSwitchRow(
                     icon = Icons.Default.Gradient,
-                    title = "Hue background",
-                    subtitle = "Soft colour glow behind Frosted and Liquid Glass surfaces",
+                    title = if (active.isAurora) "Aurora backdrop glow" else "Hue background",
+                    subtitle = if (active.isAurora) {
+                        "Subtle orchid-cyan ambient glow over the velvet plum canvas"
+                    } else {
+                        "Soft colour glow behind Frosted and Liquid Glass surfaces"
+                    },
                     checked = settings.theme.hueBackground,
                     onCheckedChange = onSetHueBackground,
                 )

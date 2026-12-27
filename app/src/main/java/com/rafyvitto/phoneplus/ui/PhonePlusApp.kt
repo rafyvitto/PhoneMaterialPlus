@@ -63,6 +63,8 @@ import com.rafyvitto.phoneplus.ui.settings.AboutScreen
 import com.rafyvitto.phoneplus.ui.settings.BlockedNumbersScreen
 import com.rafyvitto.phoneplus.ui.settings.QuickResponsesScreen
 import com.rafyvitto.phoneplus.ui.settings.SettingsScreen
+import com.rafyvitto.phoneplus.ui.theme.AuroraColors
+import com.rafyvitto.phoneplus.ui.theme.AuroraMath
 import com.rafyvitto.phoneplus.ui.theme.HueBlurBackground
 import com.rafyvitto.phoneplus.ui.theme.LocalGlass
 import com.rafyvitto.phoneplus.ui.theme.LocalHueBackground
@@ -136,6 +138,8 @@ fun PhonePlusApp(vm: DialerViewModel) {
 
     val glass = LocalGlass.current
     val appHaze = rememberHazeState()
+    val auroraBackdrop = glass.isAurora && LocalHueBackground.current
+    val transparentRoot = glass.active || auroraBackdrop
     Box(Modifier.fillMaxSize()) {
         if (glass.active) {
             // Frosted / Liquid Glass: a soft hue field the see-through surfaces sit on. Static here
@@ -160,12 +164,24 @@ fun PhonePlusApp(vm: DialerViewModel) {
                         .background(plain),
                 )
             }
+        } else if (auroraBackdrop) {
+            // Aurora Expressive: deep velvet aubergine canvas with soft orchid & cyan ambient glow.
+            HueBlurBackground(
+                base = if (glass.dark) AuroraColors.Surface else AuroraColors.LightSurface,
+                colors = if (glass.dark) {
+                    listOf(AuroraColors.Orchid, AuroraColors.Cyan, AuroraColors.Iris)
+                } else {
+                    listOf(AuroraColors.LightOrchid, AuroraColors.LightCyan, AuroraColors.LightIris)
+                },
+                intensity = AuroraMath.backdropGlowAlpha(glass.auroraRimGlow, glass.dark),
+                animated = false,
+            )
         }
         CompositionLocalProvider(LocalGlass provides glass.copy(hazeState = if (glass.active) appHaze else null)) {
-            AppContent(vm, contactsGranted, requestMissingPermissions, requestDefaultDialer, glass.active)
+            AppContent(vm, contactsGranted, requestMissingPermissions, requestDefaultDialer, transparentRoot)
         }
 
-        // First-run Welcome Setup Screen (mirrors LauncherMaterialPlus; also re-openable from Settings)
+        // First-run Welcome Setup Screen (mirrors LauncherMaterialPlus; also re-openable from About)
         AnimatedVisibility(
             visible = !settings.hasCompletedOnboarding,
             enter = fadeIn(),
@@ -275,7 +291,11 @@ private fun RouteScreen(
         Route.BlockedNumbers -> BlockedNumbersScreen(vm, onBack = back)
         Route.QuickResponses -> QuickResponsesScreen(vm, onBack = back)
         Route.SpamScreening -> com.rafyvitto.phoneplus.ui.settings.SpamScreeningScreen(vm, onBack = back)
-        Route.About -> AboutScreen(onBack = back, onOpenCredits = { vm.navigate(Route.Credits) })
+        Route.About -> AboutScreen(
+            onBack = back,
+            onOpenCredits = { vm.navigate(Route.Credits) },
+            onOpenWelcome = { vm.setOnboardingCompleted(false) },
+        )
         Route.Credits -> com.rafyvitto.phoneplus.ui.settings.CreditsScreen(onBack = back)
         Route.CallRecording -> com.rafyvitto.phoneplus.ui.settings.CallRecordingScreen(vm, onBack = back)
     }

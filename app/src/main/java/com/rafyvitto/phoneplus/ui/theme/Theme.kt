@@ -26,8 +26,12 @@ data class ThemeOptions(
     val accent: AccentColorOption = AccentColorOption.WALLPAPER,
     val colorStyle: ColorStyleOption = ColorStyleOption.TONAL_SPOT,
     val designSystem: DesignSystem = DesignSystem.EXPRESSIVE,
-    /** Coloured hue backdrop behind the glass designs and the call screens. Off = plain surface colour. */
+    /** Coloured hue backdrop behind the glass/aurora designs and the call screens. Off = plain surface colour. */
     val hueBackground: Boolean = true,
+    /** Orchid-to-cyan gradient rim glow intensity (0..1) on Aurora Expressive. */
+    val auroraRimGlow: Float = AuroraMath.DEFAULT_RIM_GLOW,
+    /** Use scalloped M3 Expressive Cookie medallions for settings/hero badges. */
+    val scallopedBadges: Boolean = true,
 )
 
 /** Whether the app (not the call screens) draws the hue backdrop; provided by [PhonePlusTheme]. */
@@ -74,6 +78,8 @@ fun PhonePlusTheme(
         dark = useDark,
         opaqueScheme = if (glassSurfaces) baseScheme else null,
         hazeState = LocalGlass.current.hazeState,
+        auroraRimGlow = options.auroraRimGlow,
+        scallopedBadges = options.scallopedBadges,
     )
     val light = rememberLiquidLightDirection(enabled = mode == DesignSystem.LIQUID)
     CompositionLocalProvider(
@@ -96,6 +102,9 @@ fun PhonePlusTheme(
  * on Android 12+) and [ColorStyleOption]. Ported from MotoFoldCher's `buildLauncherColorScheme`.
  */
 fun buildPhoneColorScheme(context: Context, options: ThemeOptions, useDark: Boolean): ColorScheme {
+    if (options.designSystem == DesignSystem.AURORA) {
+        return buildAuroraColorScheme(useDark)
+    }
     val dynamicAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val useWallpaper = options.accent == AccentColorOption.WALLPAPER && dynamicAvailable
 

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.rafyvitto.phoneplus.ui.theme.AccentColorOption
@@ -61,6 +62,8 @@ class SettingsRepository(private val context: Context) {
         val colorStyle = stringPreferencesKey("color_style")
         val designSystem = stringPreferencesKey("design_system")
         val hueBackground = booleanPreferencesKey("hue_background")
+        val auroraRimGlow = floatPreferencesKey("aurora_rim_glow")
+        val scallopedBadges = booleanPreferencesKey("scalloped_badges")
         val sortByLastName = booleanPreferencesKey("sort_last_name")
         val dialpadTones = booleanPreferencesKey("dialpad_tones")
         val dialpadHaptics = booleanPreferencesKey("dialpad_haptics")
@@ -95,6 +98,10 @@ class SettingsRepository(private val context: Context) {
             colorStyle = ColorStyleOption.fromKey(this[Keys.colorStyle]),
             designSystem = DesignSystem.fromKey(this[Keys.designSystem]),
             hueBackground = this[Keys.hueBackground] ?: true,
+            auroraRimGlow = com.rafyvitto.phoneplus.ui.theme.AuroraMath.clampRimGlow(
+                this[Keys.auroraRimGlow] ?: com.rafyvitto.phoneplus.ui.theme.AuroraMath.DEFAULT_RIM_GLOW,
+            ),
+            scallopedBadges = this[Keys.scallopedBadges] ?: true,
         ),
         sortByLastName = this[Keys.sortByLastName] ?: false,
         dialpadTones = this[Keys.dialpadTones] ?: true,
@@ -124,6 +131,10 @@ class SettingsRepository(private val context: Context) {
     suspend fun setColorStyle(option: ColorStyleOption) = context.settingsStore.edit { it[Keys.colorStyle] = option.key }
     suspend fun setDesignSystem(option: DesignSystem) = context.settingsStore.edit { it[Keys.designSystem] = option.key }
     suspend fun setHueBackground(value: Boolean) = context.settingsStore.edit { it[Keys.hueBackground] = value }
+    suspend fun setAuroraRimGlow(value: Float) = context.settingsStore.edit {
+        it[Keys.auroraRimGlow] = com.rafyvitto.phoneplus.ui.theme.AuroraMath.clampRimGlow(value)
+    }
+    suspend fun setScallopedBadges(value: Boolean) = context.settingsStore.edit { it[Keys.scallopedBadges] = value }
     suspend fun setSortByLastName(value: Boolean) = context.settingsStore.edit { it[Keys.sortByLastName] = value }
     suspend fun setDialpadTones(value: Boolean) = context.settingsStore.edit { it[Keys.dialpadTones] = value }
     suspend fun setDialpadHaptics(value: Boolean) = context.settingsStore.edit { it[Keys.dialpadHaptics] = value }

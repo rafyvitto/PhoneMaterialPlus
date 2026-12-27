@@ -311,6 +311,8 @@ class DialerViewModel(app: Application) : AndroidViewModel(app) {
     fun setSquareBars(v: Boolean) = viewModelScope.launch { container.settings.setSquareBars(v) }
     fun setDesignSystem(o: com.rafyvitto.phoneplus.ui.theme.DesignSystem) = viewModelScope.launch { container.settings.setDesignSystem(o) }
     fun setHueBackground(v: Boolean) = viewModelScope.launch { container.settings.setHueBackground(v) }
+    fun setAuroraRimGlow(v: Float) = viewModelScope.launch { container.settings.setAuroraRimGlow(v) }
+    fun setScallopedBadges(v: Boolean) = viewModelScope.launch { container.settings.setScallopedBadges(v) }
     fun setCallRecording(v: Boolean) = viewModelScope.launch { container.settings.setCallRecording(v) }
     fun setAutoRecord(v: com.rafyvitto.phoneplus.data.AutoRecord) = viewModelScope.launch { container.settings.setAutoRecord(v) }
     fun setSortByLastName(v: Boolean) = viewModelScope.launch { container.settings.setSortByLastName(v) }
