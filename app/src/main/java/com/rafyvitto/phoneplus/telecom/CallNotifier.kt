@@ -95,6 +95,8 @@ object CallNotifier {
             it.state != CallState.RINGING && it.state != CallState.DISCONNECTED && it.state != CallState.DISCONNECTING
         }
 
+        val activeIds by lazy { activeCallNotificationIds(context) }
+
         if (ringing != null && canNotify(context)) {
             val key = "${ringing.id}|${ringing.title}|${ringing.numberLabel}|${ringing.screeningWarning}|$incomingFullScreen"
             if (key != lastIncomingKey) {
@@ -102,7 +104,7 @@ object CallNotifier {
                 runCatching { nm.notify(ID_INCOMING, buildIncoming(context, ringing)) }
                     .onFailure { Log.w(TAG, "Incoming call notification rejected", it) }
             }
-        } else if (lastIncomingKey != null) {
+        } else if (lastIncomingKey != null || ID_INCOMING in activeIds) {
             lastIncomingKey = null
             nm.cancel(ID_INCOMING)
         }
@@ -119,11 +121,24 @@ object CallNotifier {
                         runCatching { nm.notify(ID_ONGOING, buildOngoing(context, ongoing, audio, callStyle = false)) }
                     }
             }
-        } else if (lastOngoingKey != null) {
+        } else if (lastOngoingKey != null || ID_ONGOING in activeIds) {
             lastOngoingKey = null
             nm.cancel(ID_ONGOING)
         }
     }
+
+    /**
+     * Checks live notifications posted by this app so orphaned call notifications left behind after
+     * a crash or process kill are cancelled even when [lastIncomingKey] / [lastOngoingKey] are null.
+     */
+    private fun activeCallNotificationIds(context: Context): Set<Int> = runCatching {
+        val sysNm = context.getSystemService(NotificationManager::class.java) ?: return emptySet()
+        sysNm.activeNotifications
+            .asSequence()
+            .map { it.id }
+            .filter { it == ID_INCOMING || it == ID_ONGOING }
+            .toSet()
+    }.getOrDefault(emptySet())
 
     private fun person(call: CallInfo): Person =
         Person.Builder().setName(call.title).setImportant(true).build()

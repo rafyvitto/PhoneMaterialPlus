@@ -59,8 +59,12 @@ class InCallActivity : ComponentActivity() {
 
             LaunchedEffect(topLevel.isEmpty()) {
                 if (topLevel.isEmpty()) {
+                    CallNotifier.update(this@InCallActivity, CallManager.calls.value)
                     delay(1400)
-                    if (CallManager.calls.value.none { it.state != CallState.DISCONNECTED }) finishAndRemoveTask()
+                    if (CallManager.calls.value.none { it.state != CallState.DISCONNECTED }) {
+                        CallNotifier.update(this@InCallActivity, CallManager.calls.value)
+                        finishAndRemoveTask()
+                    }
                 }
             }
             val earpiece = audio.route == CallAudioState.ROUTE_EARPIECE || audio.route == CallAudioState.ROUTE_WIRED_HEADSET

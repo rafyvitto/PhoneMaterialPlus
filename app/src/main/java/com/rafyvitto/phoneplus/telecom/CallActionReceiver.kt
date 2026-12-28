@@ -10,6 +10,11 @@ class CallActionReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getStringExtra(EXTRA_CALL_ID) ?: return
+        if (!CallManager.hasCall(id)) {
+            // Stale notification action after a crash or ended call: clear the orphaned notification.
+            CallNotifier.update(context, CallManager.calls.value)
+            return
+        }
         when (intent.action) {
             ACTION_DECLINE -> CallManager.reject(id)
             ACTION_HANGUP -> CallManager.hangup(id)

@@ -19,7 +19,9 @@ import com.rafyvitto.phoneplus.data.ScreenReason
 import com.rafyvitto.phoneplus.data.ScreeningVerdicts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -153,17 +155,36 @@ object CallManager {
         if (rtt != null) RttManager.onRttActive(id, rtt) else RttManager.onRttInactive(id)
     }
 
+    private var staleNotificationCheckJob: Job? = null
+
     fun attach(service: PhoneInCallService) {
         this.service = service
-        appContext = service.applicationContext
+        val ctx = service.applicationContext
+        appContext = ctx
+        // After a crash/restart, Telecom rebinds quickly and re-delivers any still-live calls via
+        // onCallAdded. Wait briefly, then reconcile notifications so an ended call can't stay stuck.
+        staleNotificationCheckJob?.cancel()
+        staleNotificationCheckJob = scope.launch {
+            delay(1500)
+            if (rawCalls.isEmpty()) CallNotifier.update(ctx, _calls.value)
+        }
     }
 
     fun detach(service: PhoneInCallService) {
-        if (this.service === service) this.service = null
+        if (this.service === service) {
+            this.service = null
+            staleNotificationCheckJob?.cancel()
+            staleNotificationCheckJob = null
+            if (rawCalls.isEmpty()) {
+                CallNotifier.update(service.applicationContext, _calls.value)
+            }
+        }
     }
 
     fun onCallAdded(call: Call) {
         if (rawCalls.contains(call)) return
+        staleNotificationCheckJob?.cancel()
+        staleNotificationCheckJob = null
         rawCalls += call
         callIds[call] = "call-${nextId++}"
         call.registerCallback(callback)
@@ -338,6 +359,8 @@ object CallManager {
 
     private fun find(id: String): Call? = rawCalls.firstOrNull { callIds[it] == id }
         ?: rawCalls.flatMap { it.children }.firstOrNull { callIds[it] == id }
+
+    fun hasCall(id: String): Boolean = find(id) != null
 
     // ---- Actions -------------------------------------------------------------------------------
 

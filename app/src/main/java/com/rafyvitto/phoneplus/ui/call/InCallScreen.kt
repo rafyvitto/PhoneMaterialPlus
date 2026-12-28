@@ -676,7 +676,8 @@ private fun CallControlButton(
  * the bottom edge where light catches the far wall of the dip.
  */
 private fun Modifier.pressedInGlass(depth: Float, corner: Dp): Modifier = this.drawWithContent {
-    if (depth > 0.01f) {
+    val minDim = minOf(size.width, size.height)
+    if (depth > 0.01f && minDim > 0f) {
         val radius = corner.toPx()
         // Darker inside: less light reaches a recessed pane.
         drawRoundRect(Color.Black.copy(alpha = 0.32f * depth), cornerRadius = CornerRadius(radius))
@@ -685,6 +686,9 @@ private fun Modifier.pressedInGlass(depth: Float, corner: Dp): Modifier = this.d
         val step = 1.3.dp.toPx()
         for (i in 0 until steps) {
             val inset = i * step
+            // Compose's inset() throws if the remaining width or height becomes negative
+            // (e.g. when a button is momentarily squeezed to 0px during rotation).
+            if (inset * 2f >= minDim) break
             val fade = (1f - i / steps.toFloat())
             val shadow = Brush.verticalGradient(
                 0f to Color.Black.copy(alpha = 0.34f * fade * depth),
@@ -700,16 +704,19 @@ private fun Modifier.pressedInGlass(depth: Float, corner: Dp): Modifier = this.d
             }
         }
         // Light rim along the bottom inner edge.
-        val rim = Brush.verticalGradient(
-            0.55f to Color.Transparent,
-            1f to Color.White.copy(alpha = 0.30f * depth),
-        )
-        inset(1.dp.toPx()) {
-            drawRoundRect(
-                brush = rim,
-                cornerRadius = CornerRadius((radius - 1.dp.toPx()).coerceAtLeast(0f)),
-                style = Stroke(width = 1.4.dp.toPx()),
+        val rimInset = 1.dp.toPx()
+        if (rimInset * 2f < minDim) {
+            val rim = Brush.verticalGradient(
+                0.55f to Color.Transparent,
+                1f to Color.White.copy(alpha = 0.30f * depth),
             )
+            inset(rimInset) {
+                drawRoundRect(
+                    brush = rim,
+                    cornerRadius = CornerRadius((radius - rimInset).coerceAtLeast(0f)),
+                    style = Stroke(width = 1.4.dp.toPx()),
+                )
+            }
         }
     }
     drawContent()
