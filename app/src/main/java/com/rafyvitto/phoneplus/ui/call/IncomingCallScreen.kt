@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -87,6 +89,7 @@ import coil3.size.Size
 import com.rafyvitto.phoneplus.data.CallerPhotoLoader
 import com.rafyvitto.phoneplus.telecom.CallInfo
 import com.rafyvitto.phoneplus.telecom.CallManager
+import com.rafyvitto.phoneplus.telecom.CoverScreenMath
 import com.rafyvitto.phoneplus.ui.components.ContactAvatar
 import com.rafyvitto.phoneplus.ui.components.GrayscaleFilter
 import com.rafyvitto.phoneplus.ui.theme.CallColors
@@ -139,18 +142,30 @@ fun IncomingCallScreen(
             .background(CallColors.CallBackground)
             .trackFold(hinge) { fold = it },
     ) {
+        val coverScreen = CoverScreenMath.isSmallCoverWindow(maxWidth.value, maxHeight.value)
         val wide = FoldMath.isWide(maxWidth.value, maxHeight.value)
         val screenHeightPx = constraints.maxHeight.toFloat()
-        // Split layouts show a smaller avatar with the name instead, so it never sits on the fold.
-        val splitLayout = FoldMath.resolve(fold, wide, screenHeightPx) != null
+        // Split & cover layouts draw their own compact avatar so it never sits on a fold or crowds controls.
+        val split = if (coverScreen) null else FoldMath.resolve(fold, wide, screenHeightPx)
+        val splitLayout = split != null
         Box(Modifier.fillMaxSize().hazeSource(backdropHaze)) {
-            CallerBackdrop(call = call, grayscale = grayscalePhoto, showAvatar = !splitLayout)
+            CallerBackdrop(call = call, grayscale = grayscalePhoto, showAvatar = !splitLayout && !coverScreen)
         }
 
         CompositionLocalProvider(LocalGlass provides glass.copy(hazeState = backdropHaze)) {
-        // Half-open: split at the hinge; open flat (inner screen) or tablet: same layout, fixed split.
-        val split = FoldMath.resolve(fold, wide, screenHeightPx)
-        if (split != null) {
+        // Clamshell cover screen (e.g. Z Flip Flex Window): compact cutout-safe layout with
+        // immediate one-tap Answer (routes to speakerphone), Decline, and Quick Message actions.
+        if (coverScreen) {
+            CoverIncomingCallLayout(
+                call = call,
+                subtitle = subtitle,
+                showLocation = showLocation,
+                otherCall = otherCall,
+                onAnswer = { CallManager.answer(call.id, autoSpeaker = true) },
+                onDecline = { CallManager.reject(call.id) },
+                onMessage = { showMessages = true },
+            )
+        } else if (split != null) {
             Column(Modifier.fillMaxSize()) {
                 Column(
                     modifier = Modifier
@@ -228,6 +243,186 @@ fun IncomingCallScreen(
                 },
             )
         }
+    }
+}
+
+/**
+ * Compact incoming-call layout for flip-phone cover screens (e.g. Galaxy Z Flip 5/6/7 Flex Window,
+ * Motorola Razr). Respects display cutouts (camera folder notch) and uses large one-tap Answer /
+ * Decline controls with auto-speakerphone instead of a tall vertical swipe track.
+ */
+@Composable
+private fun CoverIncomingCallLayout(
+    call: CallInfo,
+    subtitle: String,
+    showLocation: Boolean,
+    otherCall: CallInfo?,
+    onAnswer: () -> Unit,
+    onDecline: () -> Unit,
+    onMessage: () -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+    val pulse = rememberInfiniteTransition(label = "coverPulse")
+    val answerScale by pulse.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.07f,
+        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+        label = "coverAnswerScale",
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .displayCutoutPadding()
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = call.title,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = Color.White.copy(alpha = 0.86f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+        val meta = listOfNotNull(call.location?.takeIf { showLocation }, call.accountLabel).joinToString(" · ")
+        if (meta.isNotBlank()) {
+            Text(
+                text = meta,
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.70f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+        }
+
+        call.screeningWarning?.let { warning ->
+            Spacer(Modifier.height(6.dp))
+            Surface(shape = CircleShape, color = CallColors.Warning.copy(alpha = 0.92f), contentColor = Color(0xFF231A00)) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(Icons.Filled.Warning, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Text(warning, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+
+        if (otherCall != null) {
+            Spacer(Modifier.height(6.dp))
+            Surface(shape = CircleShape, color = Color.White.copy(alpha = 0.16f), contentColor = Color.White) {
+                Text(
+                    text = "Holds ${otherCall.title}",
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+        }
+
+        Spacer(Modifier.weight(1f))
+
+        if (call.photoUri == null) {
+            ContactAvatar(
+                name = call.name,
+                photoUri = null,
+                size = 88.dp,
+                shape = M3ExpressivePolygons.Cookie12Sided,
+            )
+            Spacer(Modifier.weight(1f))
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            CoverIncomingButton(
+                icon = Icons.Filled.CallEnd,
+                label = "Decline",
+                color = CallColors.HangUp,
+                size = 62.dp,
+                iconSize = 26.dp,
+            ) {
+                haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                onDecline()
+            }
+            CoverIncomingButton(
+                icon = Icons.Outlined.ChatBubbleOutline,
+                label = "Reply",
+                color = CallColors.Message,
+                size = 50.dp,
+                iconSize = 21.dp,
+            ) {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onMessage()
+            }
+            CoverIncomingButton(
+                icon = Icons.Filled.Call,
+                label = "Answer",
+                color = CallColors.Answer,
+                size = 64.dp,
+                iconSize = 28.dp,
+                pulseScale = answerScale,
+            ) {
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                onAnswer()
+            }
+        }
+    }
+}
+
+@Composable
+private fun CoverIncomingButton(
+    icon: ImageVector,
+    label: String,
+    color: Color,
+    size: androidx.compose.ui.unit.Dp,
+    iconSize: androidx.compose.ui.unit.Dp,
+    pulseScale: Float = 1f,
+    onClick: () -> Unit,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.width(76.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .graphicsLayer {
+                    scaleX = pulseScale
+                    scaleY = pulseScale
+                }
+                .glassSurface(CircleShape, color, tintAlpha = 0.85f, refraction = 0.35f, accent = true)
+                .semantics { contentDescription = label }
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(iconSize))
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Medium,
+            color = Color.White,
+            maxLines = 1,
+        )
     }
 }
 

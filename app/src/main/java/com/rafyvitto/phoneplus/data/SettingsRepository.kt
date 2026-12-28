@@ -32,6 +32,8 @@ data class AppSettings(
     val grayscaleCallerPhoto: Boolean = true,
     /** Squared corners (instead of pill ends) on the search bar and the bottom navigation bar. */
     val squareBars: Boolean = false,
+    /** One UI floating capsule bottom navigation bar with blurred bottom fade & scroll-hide. */
+    val oneUiNavBar: Boolean = false,
     val quickResponses: List<String> = DEFAULT_QUICK_RESPONSES,
     /** Spam filtering and unknown-caller screening. */
     val screening: ScreeningSettings = ScreeningSettings(),
@@ -70,6 +72,7 @@ class SettingsRepository(private val context: Context) {
         val showLocation = booleanPreferencesKey("show_location")
         val grayscalePhoto = booleanPreferencesKey("grayscale_photo")
         val squareBars = booleanPreferencesKey("square_bars")
+        val oneUiNavBar = booleanPreferencesKey("one_ui_nav_bar")
         val quickResponses = stringPreferencesKey("quick_responses")
         val screenUnknown = stringPreferencesKey("screen_unknown")
         val screenSpoofed = stringPreferencesKey("screen_spoofed")
@@ -109,6 +112,7 @@ class SettingsRepository(private val context: Context) {
         showCallerLocation = this[Keys.showLocation] ?: true,
         grayscaleCallerPhoto = this[Keys.grayscalePhoto] ?: true,
         squareBars = this[Keys.squareBars] ?: false,
+        oneUiNavBar = this[Keys.oneUiNavBar] ?: false,
         quickResponses = this[Keys.quickResponses]
             ?.split(SEPARATOR)
             ?.filter { it.isNotBlank() }
@@ -140,6 +144,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setDialpadHaptics(value: Boolean) = context.settingsStore.edit { it[Keys.dialpadHaptics] = value }
     suspend fun setShowCallerLocation(value: Boolean) = context.settingsStore.edit { it[Keys.showLocation] = value }
     suspend fun setSquareBars(value: Boolean) = context.settingsStore.edit { it[Keys.squareBars] = value }
+    suspend fun setOneUiNavBar(value: Boolean) = context.settingsStore.edit { it[Keys.oneUiNavBar] = value }
     suspend fun setGrayscaleCallerPhoto(value: Boolean) = context.settingsStore.edit { it[Keys.grayscalePhoto] = value }
     suspend fun setQuickResponses(values: List<String>) = context.settingsStore.edit {
         it[Keys.quickResponses] = values.map { v -> v.replace(SEPARATOR, " ") }.joinToString(SEPARATOR)

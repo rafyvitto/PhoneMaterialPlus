@@ -309,6 +309,7 @@ class DialerViewModel(app: Application) : AndroidViewModel(app) {
     fun setAccent(o: AccentColorOption) = viewModelScope.launch { container.settings.setAccent(o) }
     fun setColorStyle(o: ColorStyleOption) = viewModelScope.launch { container.settings.setColorStyle(o) }
     fun setSquareBars(v: Boolean) = viewModelScope.launch { container.settings.setSquareBars(v) }
+    fun setOneUiNavBar(v: Boolean) = viewModelScope.launch { container.settings.setOneUiNavBar(v) }
     fun setDesignSystem(o: com.rafyvitto.phoneplus.ui.theme.DesignSystem) = viewModelScope.launch { container.settings.setDesignSystem(o) }
     fun setHueBackground(v: Boolean) = viewModelScope.launch { container.settings.setHueBackground(v) }
     fun setAuroraRimGlow(v: Float) = viewModelScope.launch { container.settings.setAuroraRimGlow(v) }

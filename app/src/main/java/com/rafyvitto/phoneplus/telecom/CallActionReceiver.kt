@@ -16,6 +16,13 @@ class CallActionReceiver : BroadcastReceiver() {
             return
         }
         when (intent.action) {
+            ACTION_ANSWER -> {
+                val onCover = CoverScreenDisplay.isCoverScreenActive(context)
+                CallManager.answer(id, autoSpeaker = onCover)
+                // Also try surfacing the call UI (targeting the cover display when folded); if the
+                // OEM blocks activity launches on the locked cover screen, the call is still answered.
+                CallManager.service?.bringToFrontForCall()
+            }
             ACTION_DECLINE -> CallManager.reject(id)
             ACTION_HANGUP -> CallManager.hangup(id)
             ACTION_SPEAKER -> CallManager.toggleSpeaker()
@@ -24,6 +31,7 @@ class CallActionReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        const val ACTION_ANSWER = "com.rafyvitto.phoneplus.action.ANSWER"
         const val ACTION_DECLINE = "com.rafyvitto.phoneplus.action.DECLINE"
         const val ACTION_HANGUP = "com.rafyvitto.phoneplus.action.HANGUP"
         const val ACTION_SPEAKER = "com.rafyvitto.phoneplus.action.SPEAKER"

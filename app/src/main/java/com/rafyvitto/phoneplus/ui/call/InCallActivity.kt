@@ -12,15 +12,19 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import android.content.res.Configuration
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rafyvitto.phoneplus.appContainer
 import com.rafyvitto.phoneplus.data.AppSettings
 import com.rafyvitto.phoneplus.telecom.CallManager
 import com.rafyvitto.phoneplus.telecom.CallNotifier
 import com.rafyvitto.phoneplus.telecom.CallState
+import com.rafyvitto.phoneplus.telecom.CoverScreenDisplay
 import com.rafyvitto.phoneplus.ui.holdFirstFrameUntil
 import com.rafyvitto.phoneplus.ui.theme.PhonePlusTheme
 import kotlinx.coroutines.delay
@@ -32,6 +36,7 @@ import kotlinx.coroutines.delay
 class InCallActivity : ComponentActivity() {
 
     private var proximityLock: PowerManager.WakeLock? = null
+    private var onCoverScreen by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -39,6 +44,7 @@ class InCallActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        onCoverScreen = CoverScreenDisplay.isActivityOnCoverScreen(this)
         showOverLockScreen()
         handleIntent(intent)
         val initialDialpad = intent.getBooleanExtra(EXTRA_SHOW_DIALPAD, false)
@@ -68,10 +74,11 @@ class InCallActivity : ComponentActivity() {
                 }
             }
             val earpiece = audio.route == CallAudioState.ROUTE_EARPIECE || audio.route == CallAudioState.ROUTE_WIRED_HEADSET
-            // No proximity screen-off during RTT: you're reading and typing, not holding it to your ear.
-            LaunchedEffect(primary?.state, earpiece, ringing == null, primary?.rttActive) {
+            // No proximity screen-off during RTT or while on a folded cover screen (speakerphone
+            // mode, where the sensor sits near the outer cameras or inside the hinge).
+            LaunchedEffect(primary?.state, earpiece, ringing == null, primary?.rttActive, onCoverScreen) {
                 setProximity(
-                    ringing == null && primary != null && earpiece &&
+                    !onCoverScreen && ringing == null && primary != null && earpiece &&
                         primary.state != CallState.SELECT_ACCOUNT && !primary.rttActive,
                 )
             }
@@ -115,8 +122,17 @@ class InCallActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent?) {
         val answerId = intent?.getStringExtra(EXTRA_ANSWER_CALL_ID) ?: return
-        CallManager.answer(answerId)
+        CallManager.answer(answerId, autoSpeaker = CoverScreenDisplay.isActivityOnCoverScreen(this))
         intent.removeExtra(EXTRA_ANSWER_CALL_ID)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        onCoverScreen = CoverScreenDisplay.isActivityOnCoverScreen(this)
+        if (visible) {
+            visibleOnCover = onCoverScreen
+            CallNotifier.update(this, CallManager.calls.value)
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -163,15 +179,19 @@ class InCallActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        onCoverScreen = CoverScreenDisplay.isActivityOnCoverScreen(this)
         visible = true
+        visibleOnCover = onCoverScreen
         // Full-screen UI is visible: no heads-up or glass pop-up on top of it.
         GlassCallPopup.dismiss()
         CallNotifier.setIncomingFullScreen(this, true)
+        CallNotifier.update(this, CallManager.calls.value)
     }
 
     override fun onStop() {
         super.onStop()
         visible = false
+        visibleOnCover = false
         // Left the call screen while it's still ringing (e.g. went into another app): fall back to
         // the compact pop-up (glass on the glass designs, else the heads-up). Not when the screen
         // just turned off or locked, so pressing power to silence the ringer doesn't wake it again.
@@ -196,6 +216,11 @@ class InCallActivity : ComponentActivity() {
         /** True while the call screen is on screen (a waiting call then rings inside it). */
         @Volatile
         var visible: Boolean = false
+            private set
+
+        /** True while the call screen is visibly running on a clamshell cover display. */
+        @Volatile
+        var visibleOnCover: Boolean = false
             private set
 
         fun intent(context: Context, showDialpad: Boolean = false, answerCallId: String? = null): Intent =

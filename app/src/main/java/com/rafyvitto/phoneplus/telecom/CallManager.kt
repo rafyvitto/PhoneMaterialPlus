@@ -118,7 +118,10 @@ object CallManager {
     val lastEnded: StateFlow<CallInfo?> = _lastEnded.asStateFlow()
 
     private val callback = object : Call.Callback() {
-        override fun onStateChanged(call: Call, state: Int) = publish()
+        override fun onStateChanged(call: Call, state: Int) {
+            if (state == Call.STATE_ACTIVE) maybeApplyPendingAutoSpeaker(callIds[call])
+            publish()
+        }
         override fun onDetailsChanged(call: Call, details: Call.Details) {
             syncRtt(call)
             publish()
@@ -156,6 +159,8 @@ object CallManager {
     }
 
     private var staleNotificationCheckJob: Job? = null
+    /** Call answered from a closed flip cover screen; switch to speaker once it becomes ACTIVE. */
+    private var pendingAutoSpeakerCallId: String? = null
 
     fun attach(service: PhoneInCallService) {
         this.service = service
@@ -197,7 +202,11 @@ object CallManager {
         call.unregisterCallback(callback)
         val info = _calls.value.firstOrNull { it.id == callIds[call] }
         rawCalls -= call
-        callIds.remove(call)?.let { RttManager.onCallRemoved(it) }
+        val removedId = callIds.remove(call)
+        removedId?.let { RttManager.onCallRemoved(it) }
+        if (removedId != null && removedId == pendingAutoSpeakerCallId) {
+            pendingAutoSpeakerCallId = null
+        }
         rttRequests.remove(call)
         if (info != null && info.parentId == null) {
             _lastEnded.value = info.copy(state = CallState.DISCONNECTED)
@@ -214,8 +223,23 @@ object CallManager {
             null
         }
         _audio.value = AudioInfo(state.isMuted, state.route, state.supportedRouteMask, btName)
+        maybeApplyPendingAutoSpeaker()
         // Refresh the ongoing-call notification so its Mute / Speaker buttons show the new state.
         appContext?.let { CallNotifier.update(it, _calls.value) }
+    }
+
+    private fun maybeApplyPendingAutoSpeaker(activeId: String? = null) {
+        val pendingId = pendingAutoSpeakerCallId ?: return
+        if (activeId != null && activeId != pendingId) return
+        val call = find(pendingId) ?: run {
+            pendingAutoSpeakerCallId = null
+            return
+        }
+        if (call.stateCompat() != CallState.ACTIVE) return
+        pendingAutoSpeakerCallId = null
+        if (CoverScreenMath.shouldAutoSpeaker(onCoverScreen = true, audio = _audio.value)) {
+            setRoute(CallAudioState.ROUTE_SPEAKER)
+        }
     }
 
     private fun resolveContact(call: Call) {
@@ -364,8 +388,13 @@ object CallManager {
 
     // ---- Actions -------------------------------------------------------------------------------
 
-    fun answer(id: String) {
-        find(id)?.answer(VideoProfile.STATE_AUDIO_ONLY)
+    fun answer(id: String, autoSpeaker: Boolean = false) {
+        val call = find(id) ?: return
+        if (autoSpeaker) pendingAutoSpeakerCallId = id
+        call.answer(VideoProfile.STATE_AUDIO_ONLY)
+        if (autoSpeaker && call.stateCompat() == CallState.ACTIVE) {
+            maybeApplyPendingAutoSpeaker(id)
+        }
     }
 
     fun reject(id: String, message: String? = null) {

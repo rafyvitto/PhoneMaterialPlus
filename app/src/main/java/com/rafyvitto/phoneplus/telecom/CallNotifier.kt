@@ -96,12 +96,14 @@ object CallNotifier {
         }
 
         val activeIds by lazy { activeCallNotificationIds(context) }
+        val coverDisplayId = CoverScreenDisplay.activeCoverDisplayId(context)
+        val quietIncoming = incomingFullScreen && (coverDisplayId == null || InCallActivity.visibleOnCover)
 
         if (ringing != null && canNotify(context)) {
-            val key = "${ringing.id}|${ringing.title}|${ringing.numberLabel}|${ringing.screeningWarning}|$incomingFullScreen"
+            val key = "${ringing.id}|${ringing.title}|${ringing.numberLabel}|${ringing.screeningWarning}|$quietIncoming|$coverDisplayId"
             if (key != lastIncomingKey) {
                 lastIncomingKey = key
-                runCatching { nm.notify(ID_INCOMING, buildIncoming(context, ringing)) }
+                runCatching { nm.notify(ID_INCOMING, buildIncoming(context, ringing, quietIncoming, coverDisplayId)) }
                     .onFailure { Log.w(TAG, "Incoming call notification rejected", it) }
             }
         } else if (lastIncomingKey != null || ID_INCOMING in activeIds) {
@@ -111,14 +113,14 @@ object CallNotifier {
 
         if (ongoing != null && canNotify(context)) {
             val audio = CallManager.audio.value
-            val key = "${ongoing.id}|${ongoing.state}|${ongoing.title}|${ongoing.connectTimeMillis}|${audio.muted}|${audio.speakerOn}"
+            val key = "${ongoing.id}|${ongoing.state}|${ongoing.title}|${ongoing.connectTimeMillis}|${audio.muted}|${audio.speakerOn}|$coverDisplayId"
             if (key != lastOngoingKey) {
                 lastOngoingKey = key
                 // Call-style first (coloured pill buttons); plain actions if the system refuses it.
-                runCatching { nm.notify(ID_ONGOING, buildOngoing(context, ongoing, audio, callStyle = true)) }
+                runCatching { nm.notify(ID_ONGOING, buildOngoing(context, ongoing, audio, callStyle = true, coverDisplayId = coverDisplayId)) }
                     .onFailure {
                         Log.w(TAG, "Call-style ongoing notification rejected, using plain actions", it)
-                        runCatching { nm.notify(ID_ONGOING, buildOngoing(context, ongoing, audio, callStyle = false)) }
+                        runCatching { nm.notify(ID_ONGOING, buildOngoing(context, ongoing, audio, callStyle = false, coverDisplayId = coverDisplayId)) }
                     }
             }
         } else if (lastOngoingKey != null || ID_ONGOING in activeIds) {
@@ -143,26 +145,39 @@ object CallNotifier {
     private fun person(call: CallInfo): Person =
         Person.Builder().setName(call.title).setImportant(true).build()
 
-    private fun buildIncoming(context: Context, call: CallInfo): android.app.Notification {
+    private fun buildIncoming(
+        context: Context,
+        call: CallInfo,
+        quiet: Boolean,
+        coverDisplayId: Int?,
+    ): android.app.Notification {
+        val launchOptions = CoverScreenDisplay.launchOptionsBundle(coverDisplayId)
         val fullScreen = PendingIntent.getActivity(
             context,
             10,
             InCallActivity.intent(context),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            launchOptions,
         )
-        // Answer goes straight to the activity (no notification trampoline).
-        val answer = PendingIntent.getActivity(
-            context,
-            11,
-            InCallActivity.intent(context, answerCallId = call.id),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        // On a closed clamshell cover screen (e.g. Z Flip Flex Window), answering via a direct
+        // broadcast guarantees the call is answered even if the OEM intercepts activity launches
+        // with "Open phone to continue". On normal displays, open InCallActivity directly.
+        val answer = if (coverDisplayId != null) {
+            CallActionReceiver.pendingIntent(context, CallActionReceiver.ACTION_ANSWER, call.id, 13)
+        } else {
+            PendingIntent.getActivity(
+                context,
+                11,
+                InCallActivity.intent(context, answerCallId = call.id),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                launchOptions,
+            )
+        }
         val decline = CallActionReceiver.pendingIntent(context, CallActionReceiver.ACTION_DECLINE, call.id, 12)
         val subtitle = listOfNotNull(call.numberLabel, call.formattedNumber.takeIf { call.name != null })
             .joinToString(" ")
             .ifBlank { call.location ?: "Incoming call" }
             .let { base -> call.screeningWarning?.let { "$it · $base" } ?: base }
-        val quiet = incomingFullScreen
         return NotificationCompat.Builder(context, if (quiet) CHANNEL_INCOMING_QUIET else CHANNEL_INCOMING)
             .setSmallIcon(R.drawable.ic_stat_call)
             .setContentTitle(call.title)
@@ -188,12 +203,19 @@ object CallNotifier {
      * apart at a glance. The fill comes from a full-length colour span on the action title, which
      * call-style notifications use as the button colour.
      */
-    private fun buildOngoing(context: Context, call: CallInfo, audio: AudioInfo, callStyle: Boolean): android.app.Notification {
+    private fun buildOngoing(
+        context: Context,
+        call: CallInfo,
+        audio: AudioInfo,
+        callStyle: Boolean,
+        coverDisplayId: Int?,
+    ): android.app.Notification {
         val open = PendingIntent.getActivity(
             context,
             20,
             InCallActivity.intent(context),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            CoverScreenDisplay.launchOptionsBundle(coverDisplayId),
         )
         val hangup = CallActionReceiver.pendingIntent(context, CallActionReceiver.ACTION_HANGUP, call.id, 21)
         val speaker = CallActionReceiver.pendingIntent(context, CallActionReceiver.ACTION_SPEAKER, call.id, 22)

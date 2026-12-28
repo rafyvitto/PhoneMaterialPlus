@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,6 +44,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -105,6 +108,7 @@ import com.rafyvitto.phoneplus.telecom.AudioInfo
 import com.rafyvitto.phoneplus.telecom.CallInfo
 import com.rafyvitto.phoneplus.telecom.CallManager
 import com.rafyvitto.phoneplus.telecom.CallState
+import com.rafyvitto.phoneplus.telecom.CoverScreenMath
 import com.rafyvitto.phoneplus.telecom.RttManager
 import com.rafyvitto.phoneplus.telecom.RttTranscript
 import com.rafyvitto.phoneplus.ui.components.ContactAvatar
@@ -355,15 +359,34 @@ fun InCallScreen(
             .fillMaxSize()
             .trackFold(hinge) { fold = it },
     ) {
+        val coverScreen = CoverScreenMath.isSmallCoverWindow(maxWidth.value, maxHeight.value)
         val wide = FoldMath.isWide(maxWidth.value, maxHeight.value)
         val screenHeightPx = constraints.maxHeight.toFloat()
         CallHueBackdrop(Modifier.hazeSource(callHaze))
 
         CompositionLocalProvider(LocalGlass provides glass.copy(hazeState = callHaze)) {
-            // Half-open: split at the hinge. Open flat (inner screen) or tablet: same layout at a
-            // fixed split, so the controls stay a compact group instead of spanning the screen.
-            val split = FoldMath.resolve(fold, wide, screenHeightPx)
-            if (split != null) {
+            // Clamshell cover screen (e.g. Z Flip Flex Window): single-row compact controls +
+            // cutout-safe spacing so callers can manage or end calls without unfolding.
+            val split = if (coverScreen) null else FoldMath.resolve(fold, wide, screenHeightPx)
+            if (coverScreen) {
+                CoverInCallLayout(
+                    call = call,
+                    audio = audio,
+                    heldCall = heldCall,
+                    panelState = panelState,
+                    dtmfDigits = dtmfDigits,
+                    transcript = transcript,
+                    onDtmfDigit = { digit ->
+                        dtmfDigits += digit
+                        CallManager.playDtmf(call.id, digit)
+                    },
+                    onDtmfUp = { CallManager.stopDtmf(call.id) },
+                    onShowDialpad = { showDialpad = it },
+                    onHideRtt = { showRtt = false },
+                    onAudio = { if (audio.bluetoothAvailable) showRoutes = true else CallManager.toggleSpeaker() },
+                    onHangUp = { CallManager.hangup(call.id) },
+                )
+            } else if (split != null) {
                 Column(Modifier.fillMaxSize()) {
                     // Upper (upright) half: who you're talking to.
                     Column(
@@ -601,16 +624,20 @@ private fun CallControlButton(
     checked: Boolean = false,
     toggle: Boolean = false,
     enabled: Boolean = true,
+    buttonSize: Dp = InCallSpec.ButtonSize,
+    columnWidth: Dp = InCallSpec.ColumnWidth,
+    iconSize: Dp = 28.dp,
     onClick: () -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val compact = buttonSize < InCallSpec.ButtonSize
     val corner by animateDpAsState(
         targetValue = when {
-            pressed -> 18.dp
-            checked -> 24.dp
-            else -> InCallSpec.ButtonSize / 2
+            pressed -> if (compact) 14.dp else 18.dp
+            checked -> if (compact) 18.dp else 24.dp
+            else -> buttonSize / 2
         },
         animationSpec = M3ExpressiveMotion.fastSpatial(),
         label = "ctlCorner",
@@ -634,7 +661,7 @@ private fun CallControlButton(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .width(InCallSpec.ColumnWidth)
+            .width(columnWidth)
             .graphicsLayer { alpha = if (enabled) 1f else 0.38f }
             .semantics(mergeDescendants = true) {
                 contentDescription = label
@@ -644,7 +671,7 @@ private fun CallControlButton(
     ) {
         Box(
             modifier = Modifier
-                .size(InCallSpec.ButtonSize)
+                .size(buttonSize)
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
@@ -657,12 +684,12 @@ private fun CallControlButton(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(28.dp))
+            Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(iconSize))
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
         Text(
             label,
-            style = MaterialTheme.typography.bodyMedium,
+            style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodyMedium,
             color = CallColors.CallSecondaryText,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -857,24 +884,227 @@ private fun ConferenceSheet(children: List<CallInfo>) {
     }
 }
 
+/** Compact in-call layout for flip-phone cover screens (e.g. Galaxy Z Flip Flex Window). */
+@Composable
+private fun CoverInCallLayout(
+    call: CallInfo,
+    audio: AudioInfo,
+    heldCall: CallInfo?,
+    panelState: Panel,
+    dtmfDigits: String,
+    transcript: RttTranscript?,
+    onDtmfDigit: (Char) -> Unit,
+    onDtmfUp: () -> Unit,
+    onShowDialpad: (Boolean) -> Unit,
+    onHideRtt: () -> Unit,
+    onAudio: () -> Unit,
+    onHangUp: () -> Unit,
+) {
+    val elapsed by produceState(0L, call.connectTimeMillis, call.state) {
+        while (call.state == CallState.ACTIVE && call.connectTimeMillis > 0) {
+            value = System.currentTimeMillis() - call.connectTimeMillis
+            delay(500)
+        }
+    }
+    val active = call.state == CallState.ACTIVE || call.state == CallState.HOLDING
+    val audioIcon: ImageVector = when {
+        audio.route == CallAudioState.ROUTE_BLUETOOTH -> Icons.Outlined.Bluetooth
+        audio.route == CallAudioState.ROUTE_WIRED_HEADSET -> Icons.Outlined.Headset
+        else -> Icons.AutoMirrored.Outlined.VolumeUp
+    }
+    val audioLabel = when {
+        audio.bluetoothAvailable && audio.route == CallAudioState.ROUTE_BLUETOOTH -> audio.bluetoothName ?: "BT"
+        audio.bluetoothAvailable -> "Audio"
+        else -> "Speaker"
+    }
+    val haptics = LocalHapticFeedback.current
+    val glass = LocalGlass.current
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .displayCutoutPadding()
+            .imePadding()
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        // Compact caller header
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .border(BorderStroke(1.2.dp, Color.White.copy(alpha = 0.85f)), CircleShape)
+                    .padding(3.dp),
+            ) {
+                ContactAvatar(name = call.name, photoUri = call.photoUri, size = 38.dp, shape = CircleShape)
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (panelState == Panel.DIALPAD && dtmfDigits.isNotEmpty()) dtmfDigits else call.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = if (call.state == CallState.ACTIVE) formatTimer(elapsed) else statusText(call),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (call.state == CallState.HOLDING) MaterialTheme.colorScheme.tertiary else CallColors.CallSecondaryText,
+                        maxLines = 1,
+                    )
+                    CallQualityBadges(call, Modifier.padding(start = 6.dp))
+                }
+            }
+            if (heldCall != null) {
+                TextButton(onClick = { CallManager.swap(call.id) }) {
+                    Text("Swap", color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        when (panelState) {
+            Panel.ACCOUNTS -> Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                AccountPicker(call)
+            }
+            Panel.RTT -> Box(Modifier.weight(1f)) {
+                RttPanel(call = call, transcript = transcript ?: RttTranscript(), onHide = onHideRtt)
+            }
+            Panel.DIALPAD -> Column(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    Dialpad(
+                        onKeyDown = onDtmfDigit,
+                        onKeyUp = { onDtmfUp() },
+                        keyHeight = 36.dp,
+                        keyColor = CallColors.CallButton,
+                        pressedKeyColor = Color.White.copy(alpha = 0.28f),
+                        contentColor = Color.White,
+                        secondaryContentColor = CallColors.CallSecondaryText,
+                        showVoicemailHint = false,
+                    )
+                }
+                TextButton(onClick = { onShowDialpad(false) }) {
+                    Text("Controls", color = Color.White)
+                }
+            }
+            Panel.CONTROLS -> {
+                Spacer(Modifier.weight(1f))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    CallControlButton(
+                        icon = Icons.Outlined.MicOff,
+                        label = "Mute",
+                        checked = audio.muted,
+                        toggle = true,
+                        buttonSize = 52.dp,
+                        columnWidth = 68.dp,
+                        iconSize = 22.dp,
+                    ) { CallManager.setMuted(!audio.muted) }
+                    CallControlButton(
+                        icon = audioIcon,
+                        label = audioLabel,
+                        checked = audio.speakerOn || audio.route == CallAudioState.ROUTE_BLUETOOTH,
+                        toggle = !audio.bluetoothAvailable,
+                        buttonSize = 52.dp,
+                        columnWidth = 68.dp,
+                        iconSize = 22.dp,
+                        onClick = onAudio,
+                    )
+                    CallControlButton(
+                        icon = Icons.Outlined.Dialpad,
+                        label = "Keypad",
+                        buttonSize = 52.dp,
+                        columnWidth = 68.dp,
+                        iconSize = 22.dp,
+                        onClick = { onShowDialpad(true) },
+                    )
+                    CallControlButton(
+                        icon = Icons.Outlined.Pause,
+                        label = if (call.state == CallState.HOLDING) "Resume" else "Hold",
+                        checked = call.state == CallState.HOLDING,
+                        toggle = true,
+                        enabled = call.canHold && active,
+                        buttonSize = 52.dp,
+                        columnWidth = 68.dp,
+                        iconSize = 22.dp,
+                    ) { CallManager.toggleHold(call.id) }
+                }
+                Spacer(Modifier.weight(1f))
+                Box(
+                    modifier = Modifier
+                        .height(52.dp)
+                        .width(148.dp)
+                        .clip(CircleShape)
+                        .background(CallColors.HangUp)
+                        .glassEdge(CircleShape, enabled = glass.active, strength = 0.8f)
+                        .semantics { contentDescription = "End call" }
+                        .clickable {
+                            haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                            onHangUp()
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Filled.CallEnd, contentDescription = null, tint = CallColors.OnHangUp, modifier = Modifier.size(26.dp))
+                }
+            }
+        }
+    }
+}
+
 /** Shown briefly after the last call ends, before the activity finishes. */
 @Composable
 fun CallEndedScreen(last: CallInfo?) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        val compact = CoverScreenMath.isSmallCoverWindow(maxWidth.value, maxHeight.value)
         CallHueBackdrop()
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            modifier = Modifier
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .displayCutoutPadding()
+                .padding(horizontal = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            val ringSize = if (compact) 72.dp else 104.dp
+            val avatarSize = if (compact) 64.dp else 96.dp
             androidx.compose.animation.AnimatedVisibility(visible = true, enter = scaleIn(M3ExpressiveMotion.fastSpatial()) + fadeIn()) {
                 Box(
                     modifier = Modifier
-                        .size(104.dp)
+                        .size(ringSize)
                         .border(BorderStroke(1.5.dp, Color.White.copy(alpha = 0.9f)), CircleShape)
                         .padding(4.dp),
                 ) {
-                    ContactAvatar(name = last?.name, photoUri = last?.photoUri, size = 96.dp, shape = CircleShape)
+                    ContactAvatar(name = last?.name, photoUri = last?.photoUri, size = avatarSize, shape = CircleShape)
                 }
             }
-            Spacer(Modifier.height(16.dp))
-            Text(last?.title ?: "", style = MaterialTheme.typography.headlineSmall, color = Color.White)
+            Spacer(Modifier.height(if (compact) 10.dp else 16.dp))
+            Text(
+                text = last?.title ?: "",
+                style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             Text(
                 last?.disconnectReason?.takeIf { it.isNotBlank() } ?: "Call ended",
                 style = MaterialTheme.typography.bodyMedium,

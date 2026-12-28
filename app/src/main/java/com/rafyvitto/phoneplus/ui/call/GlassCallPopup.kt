@@ -4,11 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.drawable.GradientDrawable
-import android.hardware.display.DisplayManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import android.view.Display
 import android.view.Gravity
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -67,6 +65,7 @@ import com.rafyvitto.phoneplus.data.AppSettings
 import com.rafyvitto.phoneplus.telecom.CallInfo
 import com.rafyvitto.phoneplus.telecom.CallManager
 import com.rafyvitto.phoneplus.telecom.CallState
+import com.rafyvitto.phoneplus.telecom.CoverScreenDisplay
 import com.rafyvitto.phoneplus.ui.components.ContactAvatar
 import com.rafyvitto.phoneplus.ui.theme.CallColors
 import com.rafyvitto.phoneplus.ui.theme.DarkThemeOption
@@ -203,11 +202,23 @@ object GlassCallPopup {
                         call = call,
                         glass = GlassSpec(mode = mode, dark = dark),
                         onOpen = {
-                            app.startActivity(InCallActivity.intent(app))
+                            val opts = CoverScreenDisplay.launchOptionsBundle(app)
+                            val openIntent = InCallActivity.intent(app)
+                            if (opts != null) app.startActivity(openIntent, opts) else app.startActivity(openIntent)
                             dismiss()
                         },
                         onAnswer = {
-                            app.startActivity(InCallActivity.intent(app, answerCallId = call.id))
+                            val onCover = CoverScreenDisplay.isCoverScreenActive(app)
+                            if (onCover) {
+                                CallManager.answer(call.id, autoSpeaker = true)
+                                val opts = CoverScreenDisplay.launchOptionsBundle(app)
+                                val openIntent = InCallActivity.intent(app)
+                                runCatching {
+                                    if (opts != null) app.startActivity(openIntent, opts) else app.startActivity(openIntent)
+                                }
+                            } else {
+                                app.startActivity(InCallActivity.intent(app, answerCallId = call.id))
+                            }
                             dismiss()
                         },
                         onDecline = {
@@ -245,7 +256,7 @@ object GlassCallPopup {
     /** A window context for overlays where the platform has one (Android 11+). */
     private fun overlayContext(app: Context): Context {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return app
-        val display = app.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY) ?: return app
+        val display = CoverScreenDisplay.activeDisplay(app) ?: return app
         return app.createDisplayContext(display)
             .createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
     }
