@@ -93,6 +93,7 @@ class InCallActivity : ComponentActivity() {
                         quickResponses = ringing.cannedResponses.ifEmpty { settings.quickResponses },
                         grayscalePhoto = settings.grayscaleCallerPhoto,
                         showLocation = settings.showCallerLocation,
+                        coverAnswerStyle = settings.coverAnswerStyle,
                     )
                     primary != null -> InCallScreen(
                         call = primary,
@@ -182,8 +183,10 @@ class InCallActivity : ComponentActivity() {
         onCoverScreen = CoverScreenDisplay.isActivityOnCoverScreen(this)
         visible = true
         visibleOnCover = onCoverScreen
-        // Full-screen UI is visible: no heads-up or glass pop-up on top of it.
+        // Full-screen UI is visible: no heads-up or glass pop-up on top of it (and dismiss any
+        // cover overlay once we've handed off onto the inner screen).
         GlassCallPopup.dismiss()
+        if (!onCoverScreen) CoverCallOverlay.dismiss()
         CallNotifier.setIncomingFullScreen(this, true)
         CallNotifier.update(this, CallManager.calls.value)
     }

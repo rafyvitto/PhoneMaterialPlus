@@ -60,6 +60,24 @@ On the unfolded inner screen the app shows two panes: the list on the left and t
 | <img src="docs/screenshots/foldable-two-pane-recents.jpg" width="400" alt="Two-pane layout on an unfolded foldable: Recents list on the left, the selected contact's details with Call, Text and Video on the right" /> | <img src="docs/screenshots/foldable-two-pane-favorites.jpg" width="400" alt="Two-pane layout on an unfolded foldable: Favorites grid on the left, the selected contact's details and recent calls on the right" /> |
 | Tap a call to open the contact beside the list. The selected row stays highlighted. | Favorites, Contacts and search open details in the right pane too. |
 
+### Flip cover screens (Galaxy Z Flip 5/6/7 & Motorola Razr)
+
+> Rendered previews of the compact cover-screen call UI on a 3.4" clamshell cover display (`360×374dp`), using a sample contact.
+
+| Incoming call (Tap mode) | Incoming call (Slide mode) | Active call controls | Cover DTMF dialpad |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/flip-cover-incoming.jpg" width="185" alt="Flip cover screen incoming call with Answer on the left, Reply in the center, and Decline on the right" /> | <img src="docs/screenshots/flip-cover-slide.jpg" width="185" alt="Flip cover screen incoming call with Slide to answer / decline bar and Reply pill" /> | <img src="docs/screenshots/flip-cover-in-call.jpg" width="185" alt="Flip cover screen ongoing call with Mute, Speaker, Keypad, Hold and a wide red End call button" /> | <img src="docs/screenshots/flip-cover-dialpad.jpg" width="185" alt="Flip cover screen compact DTMF dialpad with digits and T9 letters" /> |
+| One-tap **Answer** (left), **Reply**, and **Decline** (right), auto-routing audio to speakerphone while closed. | Slide the green handle right to answer or red handle left to decline, preventing pocket touches. | Compact caller row with Wi-Fi / HD badges, single-row **Mute / Speaker / Keypad / Hold**, and wide **End call** pill. | Dynamically sized 4×3 DTMF keypad with clear T9 letters above the camera cutout. |
+
+### One UI floating navigation pill
+
+> Rendered previews of the optional **One UI** bottom navigation pill with a feathered progressive bottom blur and scroll-reactive fade in/out.
+
+| One UI pill (Dark) | One UI pill (Aurora Expressive) |
+|:---:|:---:|
+| <img src="docs/screenshots/one-ui-nav-dark.jpg" width="240" alt="One UI floating bottom navigation pill in dark mode over a blurred call list" /> | <img src="docs/screenshots/one-ui-nav-aurora.jpg" width="240" alt="One UI floating bottom navigation pill in Aurora Expressive with orchid-to-cyan rim over a blurred call list" /> |
+| Compact centered capsule with an elevated active oval and seamless feathered bottom blur. | Adapts to Aurora Expressive with velvet plum surfaces and luminous orchid-cyan rims. |
+
 ## Features
 
 ### Phone app basics
@@ -164,11 +182,16 @@ Settings → Calls → Call recording. Off by default.
 - On the glass and Aurora designs, the search bar, dialpad, floating navigation bar, buttons, filters and list rows use floating pill chrome over the backdrop.
 - **Light / Dark / System** theme.
 - **Accent color:** wallpaper (dynamic) or a choice of preset colors, with **color styles** such as Tonal Spot, Vibrant and Expressive.
+- **Navigation bar style (Settings → Appearance):** Choose between the active design system's **Default** navigation bar or the **One UI** floating pill—a compact centered capsule with a seamless feathered progressive bottom blur that smoothly fades out as you scroll down and fades back in as you scroll up. All four tab icons (**Favorites**, **Recents**, **Contacts**, **Voicemail**) feature smooth outlined-to-filled morphing animations.
 - **Search & navigation bar shape:** rounded (pill) or squared corners.
 - **Expressive motion:** spring-based animations, shape-morphing buttons and haptic feedback throughout.
 - Adaptive layout, with a navigation rail on tablets and unfolded foldables.
 
 ### Foldables & tablets
+- **Clamshell flip cover screen support (Galaxy Z Flip 5/6/7 & Motorola Razr):**
+  - Renders incoming, active, and ended calls directly on the outer cover display (including a dedicated `Display 1` Flex Window overlay on Samsung Z Flip devices using the optional **Display over other apps** permission—no Good Lock / MultiStar setup required—plus a high-priority `CallStyle` direct-answer fallback).
+  - Automatically detects folded posture via built-in display enumeration and the hardware hinge sensor (`TYPE_HINGE_ANGLE`), wakes the cover screen on incoming calls, routes audio to **speakerphone** while closed (unless Bluetooth or a wired headset is connected), disables ear-proximity blanking, and seamlessly hands off to the full inner call screen when unfolded mid-call.
+  - **Cover screen settings sub-menu (flip foldables only):** Under **Settings → Calls → Cover screen**, flip-phone users can switch between **Tap to answer** (Answer on the left, Reply in the center, Decline on the right) and **Slide to answer** (dual-handle slide track to prevent accidental pocket answers), preview both styles, and check overlay permission status.
 - **Two panes when unfolded:** the lists stay on the left; tapping a call, contact or favorite opens its details on the right instead of a new screen.
 - **Dialpad beside your lists:** on the wide screen the dialpad opens in the right pane, so recents stay visible while you type.
 - **Tabletop mode:** with a book-style foldable half-open on a table, the call screen splits at the fold. The caller and timer are on the upright half; the controls and hang-up button are on the flat half. Incoming calls split the same way.

@@ -17,6 +17,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
 import androidx.core.content.ContextCompat
 import com.rafyvitto.phoneplus.R
+import com.rafyvitto.phoneplus.ui.call.CoverCallOverlay
 import com.rafyvitto.phoneplus.ui.call.InCallActivity
 
 /** Incoming (full-screen CallStyle) and ongoing call notifications. */
@@ -97,7 +98,8 @@ object CallNotifier {
 
         val activeIds by lazy { activeCallNotificationIds(context) }
         val coverDisplayId = CoverScreenDisplay.activeCoverDisplayId(context)
-        val quietIncoming = incomingFullScreen && (coverDisplayId == null || InCallActivity.visibleOnCover)
+        val coverUiVisible = InCallActivity.visibleOnCover || CoverCallOverlay.isShowing
+        val quietIncoming = incomingFullScreen && (coverDisplayId == null || coverUiVisible)
 
         if (ringing != null && canNotify(context)) {
             val key = "${ringing.id}|${ringing.title}|${ringing.numberLabel}|${ringing.screeningWarning}|$quietIncoming|$coverDisplayId"

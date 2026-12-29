@@ -14,9 +14,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -87,6 +89,7 @@ import coil3.request.ImageRequest
 import coil3.size.Precision
 import coil3.size.Size
 import com.rafyvitto.phoneplus.data.CallerPhotoLoader
+import com.rafyvitto.phoneplus.data.CoverAnswerStyle
 import com.rafyvitto.phoneplus.telecom.CallInfo
 import com.rafyvitto.phoneplus.telecom.CallManager
 import com.rafyvitto.phoneplus.telecom.CoverScreenMath
@@ -117,6 +120,7 @@ fun IncomingCallScreen(
     quickResponses: List<String>,
     grayscalePhoto: Boolean,
     showLocation: Boolean,
+    coverAnswerStyle: CoverAnswerStyle = CoverAnswerStyle.TAP,
 ) {
     var showMessages by remember { mutableStateOf(false) }
     val subtitle = remember(call) {
@@ -136,7 +140,7 @@ fun IncomingCallScreen(
     val hinge = tabletopHinge()
     var fold by remember { mutableStateOf<FoldSplit?>(null) }
     val density = androidx.compose.ui.platform.LocalDensity.current
-    androidx.compose.foundation.layout.BoxWithConstraints(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(CallColors.CallBackground)
@@ -154,13 +158,14 @@ fun IncomingCallScreen(
 
         CompositionLocalProvider(LocalGlass provides glass.copy(hazeState = backdropHaze)) {
         // Clamshell cover screen (e.g. Z Flip Flex Window): compact cutout-safe layout with
-        // immediate one-tap Answer (routes to speakerphone), Decline, and Quick Message actions.
+        // configurable Tap or Slide Answer (left, routes to speakerphone) and Decline (right).
         if (coverScreen) {
             CoverIncomingCallLayout(
                 call = call,
                 subtitle = subtitle,
                 showLocation = showLocation,
                 otherCall = otherCall,
+                answerStyle = coverAnswerStyle,
                 onAnswer = { CallManager.answer(call.id, autoSpeaker = true) },
                 onDecline = { CallManager.reject(call.id) },
                 onMessage = { showMessages = true },
@@ -252,11 +257,12 @@ fun IncomingCallScreen(
  * Decline controls with auto-speakerphone instead of a tall vertical swipe track.
  */
 @Composable
-private fun CoverIncomingCallLayout(
+internal fun CoverIncomingCallLayout(
     call: CallInfo,
     subtitle: String,
     showLocation: Boolean,
     otherCall: CallInfo?,
+    answerStyle: CoverAnswerStyle = CoverAnswerStyle.TAP,
     onAnswer: () -> Unit,
     onDecline: () -> Unit,
     onMessage: () -> Unit,
@@ -341,47 +347,239 @@ private fun CoverIncomingCallLayout(
             ContactAvatar(
                 name = call.name,
                 photoUri = null,
-                size = 88.dp,
+                size = if (answerStyle == CoverAnswerStyle.SLIDE) 72.dp else 88.dp,
                 shape = M3ExpressivePolygons.Cookie12Sided,
             )
             Spacer(Modifier.weight(1f))
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.Bottom,
+        if (answerStyle == CoverAnswerStyle.SLIDE) {
+            CoverSlideAnswerBar(
+                onAnswer = onAnswer,
+                onDecline = onDecline,
+                onMessage = onMessage,
+            )
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                CoverIncomingButton(
+                    icon = Icons.Filled.Call,
+                    label = "Answer",
+                    color = CallColors.Answer,
+                    size = 64.dp,
+                    iconSize = 28.dp,
+                    pulseScale = answerScale,
+                ) {
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    onAnswer()
+                }
+                CoverIncomingButton(
+                    icon = Icons.Outlined.ChatBubbleOutline,
+                    label = "Reply",
+                    color = CallColors.Message,
+                    size = 50.dp,
+                    iconSize = 21.dp,
+                ) {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onMessage()
+                }
+                CoverIncomingButton(
+                    icon = Icons.Filled.CallEnd,
+                    label = "Decline",
+                    color = CallColors.HangUp,
+                    size = 62.dp,
+                    iconSize = 26.dp,
+                ) {
+                    haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                    onDecline()
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Dual-handle slide bar for flip cover screens: slide the green Answer handle on the left toward
+ * the right to answer, or slide the red Decline handle on the right toward the left to decline.
+ * Prevents accidental pocket answers while keeping quick-reply one tap away above the track.
+ */
+@Composable
+internal fun CoverSlideAnswerBar(
+    onAnswer: () -> Unit,
+    onDecline: () -> Unit,
+    onMessage: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val answerDrag = remember { Animatable(0f) }
+    val declineDrag = remember { Animatable(0f) }
+    var hint by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        // Compact quick-reply pill above the slide track
+        Surface(
+            shape = CircleShape,
+            color = Color.Transparent,
+            contentColor = Color.White,
+            modifier = Modifier
+                .glassSurface(CircleShape, CallColors.Message, tintAlpha = 0.65f, refraction = 0.35f, accent = true)
+                .clickable {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onMessage()
+                },
         ) {
-            CoverIncomingButton(
-                icon = Icons.Filled.CallEnd,
-                label = "Decline",
-                color = CallColors.HangUp,
-                size = 62.dp,
-                iconSize = 26.dp,
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                haptics.performHapticFeedback(HapticFeedbackType.Reject)
-                onDecline()
+                Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(16.dp))
+                Text("Reply", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
             }
-            CoverIncomingButton(
-                icon = Icons.Outlined.ChatBubbleOutline,
-                label = "Reply",
-                color = CallColors.Message,
-                size = 50.dp,
-                iconSize = 21.dp,
-            ) {
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onMessage()
+        }
+
+        val handleSize = 58.dp
+        val trackPad = 4.dp
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(handleSize + trackPad * 2)
+                .glassSurface(CircleShape, Color.White.copy(alpha = 0.14f), tintAlpha = 0.22f, refraction = 0.30f)
+                .padding(trackPad)
+                .semantics {
+                    customActions = listOf(
+                        CustomAccessibilityAction("Answer") { onAnswer(); true },
+                        CustomAccessibilityAction("Decline") { onDecline(); true },
+                    )
+                },
+        ) {
+            val maxTravelPx = with(density) { (maxWidth - handleSize).coerceAtLeast(1.dp).toPx() }
+            val answerProgress = (answerDrag.value / maxTravelPx).coerceIn(0f, 1f)
+            val declineProgress = (-declineDrag.value / maxTravelPx).coerceIn(0f, 1f)
+            val answerCommitted = CoverScreenMath.slideCommitted(answerDrag.value, maxTravelPx)
+            val declineCommitted = CoverScreenMath.slideCommitted(declineDrag.value, maxTravelPx)
+
+            // Tinted track wash following whichever handle is being slid
+            if (answerProgress > 0.02f || declineProgress > 0.02f) {
+                val washColor = if (answerProgress >= declineProgress) {
+                    CallColors.Answer.copy(alpha = 0.42f * answerProgress)
+                } else {
+                    CallColors.HangUp.copy(alpha = 0.42f * declineProgress)
+                }
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                        .background(washColor),
+                )
             }
-            CoverIncomingButton(
-                icon = Icons.Filled.Call,
-                label = "Answer",
-                color = CallColors.Answer,
-                size = 64.dp,
-                iconSize = 28.dp,
-                pulseScale = answerScale,
+
+            // Center guidance label
+            val centerText = when {
+                answerCommitted -> "Release to answer"
+                declineCommitted -> "Release to decline"
+                answerProgress > 0.05f -> "Slide right ›"
+                declineProgress > 0.05f -> "‹ Slide left"
+                else -> hint ?: "Slide"
+            }
+            Text(
+                text = centerText,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White.copy(alpha = 0.85f),
+                maxLines = 1,
+                modifier = Modifier.align(Alignment.Center),
+            )
+
+            // Green Answer handle (left -> slide right)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .offset { IntOffset(answerDrag.value.roundToInt(), 0) }
+                    .size(handleSize)
+                    .graphicsLayer { alpha = (1f - declineProgress * 1.4f).coerceIn(0f, 1f) }
+                    .clip(CircleShape)
+                    .background(CallColors.Answer)
+                    .semantics { contentDescription = "Slide right to answer" }
+                    .clickable {
+                        hint = "Slide right to answer"
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    .pointerInput(maxTravelPx) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { hint = null },
+                            onHorizontalDrag = { change, dx ->
+                                change.consume()
+                                scope.launch {
+                                    answerDrag.snapTo((answerDrag.value + dx).coerceIn(0f, maxTravelPx))
+                                }
+                            },
+                            onDragEnd = {
+                                if (CoverScreenMath.slideCommitted(answerDrag.value, maxTravelPx)) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                    onAnswer()
+                                } else {
+                                    scope.launch { answerDrag.animateTo(0f, M3ExpressiveMotion.fastSpatial()) }
+                                }
+                            },
+                            onDragCancel = {
+                                scope.launch { answerDrag.animateTo(0f, M3ExpressiveMotion.fastSpatial()) }
+                            },
+                        )
+                    },
+                contentAlignment = Alignment.Center,
             ) {
-                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                onAnswer()
+                Icon(Icons.Filled.Call, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+            }
+
+            // Red Decline handle (right -> slide left)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .offset { IntOffset(declineDrag.value.roundToInt(), 0) }
+                    .size(handleSize)
+                    .graphicsLayer { alpha = (1f - answerProgress * 1.4f).coerceIn(0f, 1f) }
+                    .clip(CircleShape)
+                    .background(CallColors.HangUp)
+                    .semantics { contentDescription = "Slide left to decline" }
+                    .clickable {
+                        hint = "Slide left to decline"
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    .pointerInput(maxTravelPx) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { hint = null },
+                            onHorizontalDrag = { change, dx ->
+                                change.consume()
+                                scope.launch {
+                                    declineDrag.snapTo((declineDrag.value + dx).coerceIn(-maxTravelPx, 0f))
+                                }
+                            },
+                            onDragEnd = {
+                                if (CoverScreenMath.slideCommitted(declineDrag.value, maxTravelPx)) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                                    onDecline()
+                                } else {
+                                    scope.launch { declineDrag.animateTo(0f, M3ExpressiveMotion.fastSpatial()) }
+                                }
+                            },
+                            onDragCancel = {
+                                scope.launch { declineDrag.animateTo(0f, M3ExpressiveMotion.fastSpatial()) }
+                            },
+                        )
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.CallEnd, contentDescription = null, tint = Color.White, modifier = Modifier.size(25.dp))
             }
         }
     }
@@ -476,7 +674,7 @@ private fun CallerInfo(call: CallInfo, subtitle: String, showLocation: Boolean, 
 }
 
 @Composable
-private fun CallerBackdrop(call: CallInfo, grayscale: Boolean, showAvatar: Boolean = true) {
+internal fun CallerBackdrop(call: CallInfo, grayscale: Boolean, showAvatar: Boolean = true) {
     val context = LocalContext.current
     val highResBitmap by produceState<android.graphics.Bitmap?>(
         initialValue = null,

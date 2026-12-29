@@ -493,7 +493,7 @@ fun InCallScreen(
     }
 }
 
-private enum class Panel { CONTROLS, DIALPAD, ACCOUNTS, RTT }
+internal enum class Panel { CONTROLS, DIALPAD, ACCOUNTS, RTT }
 
 private fun statusText(call: CallInfo): String = when (call.state) {
     CallState.NEW, CallState.CONNECTING -> "Connecting…"
@@ -886,7 +886,7 @@ private fun ConferenceSheet(children: List<CallInfo>) {
 
 /** Compact in-call layout for flip-phone cover screens (e.g. Galaxy Z Flip Flex Window). */
 @Composable
-private fun CoverInCallLayout(
+internal fun CoverInCallLayout(
     call: CallInfo,
     audio: AudioInfo,
     heldCall: CallInfo?,
@@ -986,20 +986,44 @@ private fun CoverInCallLayout(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                // Fit all 4 dialpad rows cleanly into whatever height remains above the camera cutout
+                // and "Controls" button, so the bottom row (*, 0 +, #) never clips on Z Flip screens.
+                androidx.compose.foundation.layout.BoxWithConstraints(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val gap = 5.dp
+                    val keyH = ((maxHeight - gap * 3) / 4f).coerceIn(32.dp, 46.dp)
                     Dialpad(
                         onKeyDown = onDtmfDigit,
                         onKeyUp = { onDtmfUp() },
-                        keyHeight = 36.dp,
+                        keyHeight = keyH,
                         keyColor = CallColors.CallButton,
                         pressedKeyColor = Color.White.copy(alpha = 0.28f),
                         contentColor = Color.White,
                         secondaryContentColor = CallColors.CallSecondaryText,
                         showVoicemailHint = false,
+                        animateIn = false,
                     )
                 }
-                TextButton(onClick = { onShowDialpad(false) }) {
-                    Text("Controls", color = Color.White)
+                Spacer(Modifier.height(6.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.12f))
+                        .clickable { onShowDialpad(false) }
+                        .padding(horizontal = 18.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "Controls",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                    )
                 }
             }
             Panel.CONTROLS -> {

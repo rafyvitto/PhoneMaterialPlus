@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -89,9 +90,16 @@ fun Dialpad(
     haptics: Boolean = true,
     animateIn: Boolean = true,
 ) {
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val compact = keyHeight < 52.dp
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 10.dp),
+    ) {
         KEYS.forEachIndexed { rowIndex, row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 row.forEachIndexed { colIndex, (digit, letters) ->
                     DialpadKey(
                         entranceDelayMs = if (animateIn) DialpadMotion.entranceDelayMs(rowIndex, colIndex) else -1L,
@@ -226,27 +234,57 @@ private fun DialpadKey(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        val compact = height < 52.dp
+        val extraCompact = height < 40.dp
+        val noFontPad = PlatformTextStyle(includeFontPadding = false)
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
             Text(
                 text = digit.toString(),
                 color = contentColor,
-                fontSize = 28.sp,
+                fontSize = when {
+                    extraCompact -> 16.sp
+                    compact -> 18.sp
+                    else -> 28.sp
+                },
+                lineHeight = when {
+                    extraCompact -> 17.sp
+                    compact -> 19.sp
+                    else -> 32.sp
+                },
                 fontWeight = FontWeight.SemiBold,
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    platformStyle = if (compact) noFontPad else null,
+                ),
             )
             when {
                 showVoicemail -> Icon(
                     Icons.Filled.Voicemail,
                     contentDescription = null,
                     tint = secondaryContentColor,
-                    modifier = Modifier.height(12.dp),
+                    modifier = Modifier.height(if (compact) 10.dp else 12.dp),
                 )
                 letters.isNotEmpty() -> Text(
                     text = letters,
                     color = secondaryContentColor,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        platformStyle = if (compact) noFontPad else null,
+                    ),
+                    fontSize = when {
+                        extraCompact -> 8.5.sp
+                        compact -> 9.sp
+                        else -> 11.sp
+                    },
+                    lineHeight = when {
+                        extraCompact -> 9.5.sp
+                        compact -> 10.sp
+                        else -> 14.sp
+                    },
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp,
+                    letterSpacing = if (compact) 0.7.sp else 1.2.sp,
+                    maxLines = 1,
                 )
             }
         }

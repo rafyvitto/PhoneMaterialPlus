@@ -49,6 +49,7 @@ import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.Gradient
@@ -114,6 +115,10 @@ fun SettingsScreen(vm: DialerViewModel, onBack: () -> Unit, onRequestDefaultDial
     val appName = androidx.compose.ui.res.stringResource(com.rafyvitto.phoneplus.R.string.app_name)
     val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
+    val hasCoverScreen = remember(context) {
+        com.rafyvitto.phoneplus.telecom.CoverScreenDisplay.hasCoverScreenHardware(context)
+    }
+
     PageScaffold(title = "Settings", onBack = onBack) { padding ->
         Column(
             modifier = Modifier
@@ -168,8 +173,9 @@ fun SettingsScreen(vm: DialerViewModel, onBack: () -> Unit, onRequestDefaultDial
                     }
                 }
 
-                // Glass incoming-call pop-up (needs "Display over other apps"); glass designs only
-                if (theme.designSystem.isGlass && !overlayAllowed) {
+                // Overlay permission ("Display over other apps"): powers both the glass incoming
+                // call pop-up and the full-screen cover call UI on flip phones (e.g. Z Flip 5/6).
+                if (!overlayAllowed && (theme.designSystem.isGlass || hasCoverScreen)) {
                     ExpressiveSegmentedRow(
                         index = 0,
                         count = 1,
@@ -180,8 +186,15 @@ fun SettingsScreen(vm: DialerViewModel, onBack: () -> Unit, onRequestDefaultDial
                     ) {
                         SettingIcon(Icons.Filled.AcUnit, highlighted = true)
                         SettingText(
-                            title = "${theme.designSystem.label} call pop-up",
-                            summary = "Allow \"Display over other apps\" so the incoming-call pop-up can use your glass design. Until then, Android's standard pop-up is used",
+                            title = when {
+                                hasCoverScreen && theme.designSystem.isGlass -> "Cover screen & ${theme.designSystem.label} call pop-up"
+                                hasCoverScreen -> "Cover screen incoming calls"
+                                else -> "${theme.designSystem.label} call pop-up"
+                            },
+                            summary = when {
+                                hasCoverScreen -> "Allow \"Display over other apps\" so incoming calls appear directly on the outer cover screen when folded"
+                                else -> "Allow \"Display over other apps\" so the incoming-call pop-up can use your glass design. Until then, Android's standard pop-up is used"
+                            },
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -385,29 +398,42 @@ fun SettingsScreen(vm: DialerViewModel, onBack: () -> Unit, onRequestDefaultDial
             // ---- Calls -------------------------------------------------------------------------
             SectionHeader("Calls")
             ExpressiveSegmentedColumn {
-                NavRow(0, 8, Icons.Filled.Block, "Blocked numbers", if (blocked.isEmpty()) "No blocked numbers" else "${blocked.size} blocked") {
+                val callsCount = if (hasCoverScreen) 9 else 8
+                var callRow = 0
+                if (hasCoverScreen) {
+                    NavRow(
+                        callRow++,
+                        callsCount,
+                        Icons.Filled.PhoneAndroid,
+                        "Cover screen",
+                        settings.coverAnswerStyle.label,
+                    ) {
+                        vm.navigate(Route.CoverScreen)
+                    }
+                }
+                NavRow(callRow++, callsCount, Icons.Filled.Block, "Blocked numbers", if (blocked.isEmpty()) "No blocked numbers" else "${blocked.size} blocked") {
                     vm.navigate(Route.BlockedNumbers)
                 }
-                NavRow(1, 8, Icons.Filled.Shield, "Spam & call screening", screeningSummary(settings.screening)) {
+                NavRow(callRow++, callsCount, Icons.Filled.Shield, "Spam & call screening", screeningSummary(settings.screening)) {
                     vm.navigate(Route.SpamScreening)
                 }
-                NavRow(2, 8, Icons.Filled.Voicemail, "Voicemail", "Call voicemail, notifications and your carrier's app") {
+                NavRow(callRow++, callsCount, Icons.Filled.Voicemail, "Voicemail", "Call voicemail, notifications and your carrier's app") {
                     vm.openVoicemail()
                 }
                 NavRow(
-                    3, 8, Icons.Filled.FiberManualRecord, "Call recording",
+                    callRow++, callsCount, Icons.Filled.FiberManualRecord, "Call recording",
                     if (!settings.callRecording) "Off · uses Shizuku" else "On · auto-record: ${settings.autoRecord.label}",
                 ) { vm.navigate(Route.CallRecording) }
-                NavRow(4, 8, Icons.AutoMirrored.Filled.Message, "Quick responses", settings.quickResponses.first()) {
+                NavRow(callRow++, callsCount, Icons.AutoMirrored.Filled.Message, "Quick responses", settings.quickResponses.first()) {
                     vm.navigate(Route.QuickResponses)
                 }
-                NavRow(5, 8, Icons.Filled.SimCard, "Calling accounts", "SIMs, Wi-Fi calling and call forwarding") {
+                NavRow(callRow++, callsCount, Icons.Filled.SimCard, "Calling accounts", "SIMs, Wi-Fi calling and call forwarding") {
                     PhoneIntents.open(context, TelecomManager.ACTION_CHANGE_PHONE_ACCOUNTS)
                 }
-                NavRow(6, 8, Icons.AutoMirrored.Filled.VolumeUp, "Sounds and vibration", "Ringtone and vibrate for calls") {
+                NavRow(callRow++, callsCount, Icons.AutoMirrored.Filled.VolumeUp, "Sounds and vibration", "Ringtone and vibrate for calls") {
                     PhoneIntents.open(context, Settings.ACTION_SOUND_SETTINGS)
                 }
-                NavRow(7, 8, Icons.Filled.Accessibility, "Accessibility", "TTY, hearing aids and real-time text") {
+                NavRow(callRow, callsCount, Icons.Filled.Accessibility, "Accessibility", "TTY, hearing aids and real-time text") {
                     PhoneIntents.open(context, Settings.ACTION_ACCESSIBILITY_SETTINGS)
                 }
             }

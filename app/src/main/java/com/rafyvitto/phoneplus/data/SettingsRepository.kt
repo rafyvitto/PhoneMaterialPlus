@@ -34,6 +34,8 @@ data class AppSettings(
     val squareBars: Boolean = false,
     /** One UI floating capsule bottom navigation bar with blurred bottom fade & scroll-hide. */
     val oneUiNavBar: Boolean = false,
+    /** How to answer or decline calls on a clamshell flip cover screen (tap vs slide). */
+    val coverAnswerStyle: CoverAnswerStyle = CoverAnswerStyle.TAP,
     val quickResponses: List<String> = DEFAULT_QUICK_RESPONSES,
     /** Spam filtering and unknown-caller screening. */
     val screening: ScreeningSettings = ScreeningSettings(),
@@ -56,6 +58,24 @@ data class AppSettings(
     }
 }
 
+/** Incoming-call interaction style on clamshell flip cover screens (e.g. Galaxy Z Flip 5). */
+enum class CoverAnswerStyle(val key: String, val label: String, val description: String) {
+    TAP(
+        key = "tap",
+        label = "Tap to answer",
+        description = "Single-tap green Answer and red Decline buttons",
+    ),
+    SLIDE(
+        key = "slide",
+        label = "Slide to answer",
+        description = "Slide the green or red handle inward to avoid accidental pocket touches",
+    );
+
+    companion object {
+        fun fromKey(key: String?): CoverAnswerStyle = entries.firstOrNull { it.key == key } ?: TAP
+    }
+}
+
 class SettingsRepository(private val context: Context) {
 
     private object Keys {
@@ -73,6 +93,7 @@ class SettingsRepository(private val context: Context) {
         val grayscalePhoto = booleanPreferencesKey("grayscale_photo")
         val squareBars = booleanPreferencesKey("square_bars")
         val oneUiNavBar = booleanPreferencesKey("one_ui_nav_bar")
+        val coverAnswerStyle = stringPreferencesKey("cover_answer_style")
         val quickResponses = stringPreferencesKey("quick_responses")
         val screenUnknown = stringPreferencesKey("screen_unknown")
         val screenSpoofed = stringPreferencesKey("screen_spoofed")
@@ -113,6 +134,7 @@ class SettingsRepository(private val context: Context) {
         grayscaleCallerPhoto = this[Keys.grayscalePhoto] ?: true,
         squareBars = this[Keys.squareBars] ?: false,
         oneUiNavBar = this[Keys.oneUiNavBar] ?: false,
+        coverAnswerStyle = CoverAnswerStyle.fromKey(this[Keys.coverAnswerStyle]),
         quickResponses = this[Keys.quickResponses]
             ?.split(SEPARATOR)
             ?.filter { it.isNotBlank() }
@@ -145,6 +167,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setShowCallerLocation(value: Boolean) = context.settingsStore.edit { it[Keys.showLocation] = value }
     suspend fun setSquareBars(value: Boolean) = context.settingsStore.edit { it[Keys.squareBars] = value }
     suspend fun setOneUiNavBar(value: Boolean) = context.settingsStore.edit { it[Keys.oneUiNavBar] = value }
+    suspend fun setCoverAnswerStyle(style: CoverAnswerStyle) = context.settingsStore.edit { it[Keys.coverAnswerStyle] = style.key }
     suspend fun setGrayscaleCallerPhoto(value: Boolean) = context.settingsStore.edit { it[Keys.grayscalePhoto] = value }
     suspend fun setQuickResponses(values: List<String>) = context.settingsStore.edit {
         it[Keys.quickResponses] = values.map { v -> v.replace(SEPARATOR, " ") }.joinToString(SEPARATOR)

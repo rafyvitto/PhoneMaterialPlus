@@ -39,8 +39,7 @@ class CoverScreenTest {
             DisplaySnapshot(
                 id = 0,
                 isDefault = true,
-                isPresentation = false,
-                isPrivate = false,
+                isBuiltIn = true,
                 isAwakeOrDoze = false,
                 widthDp = 411f,
                 heightDp = 915f,
@@ -48,8 +47,7 @@ class CoverScreenTest {
             DisplaySnapshot(
                 id = 1,
                 isDefault = false,
-                isPresentation = false,
-                isPrivate = false,
+                isBuiltIn = true,
                 isAwakeOrDoze = true,
                 widthDp = 360f,
                 heightDp = 374f,
@@ -59,23 +57,62 @@ class CoverScreenTest {
     }
 
     @Test
+    fun selectCoverDisplayId_picksSamsungFlexWindowEvenWhenPrivateAndSleeping() {
+        // Samsung Z Flip 5 Flex Window often has FLAG_PRIVATE/FLAG_PRESENTATION and starts
+        // STATE_OFF when a call arrives in a pocket; hinge angle < 15° confirms folded posture.
+        val displays = listOf(
+            DisplaySnapshot(
+                id = 0,
+                isDefault = true,
+                isBuiltIn = true,
+                isAwakeOrDoze = false,
+                widthDp = 411f,
+                heightDp = 915f,
+            ),
+            DisplaySnapshot(
+                id = 1,
+                isDefault = false,
+                isBuiltIn = true,
+                isPresentation = true,
+                isPrivate = true,
+                isAwakeOrDoze = false,
+                widthDp = 360f,
+                heightDp = 374f,
+            ),
+        )
+        assertEquals(1, CoverScreenMath.selectCoverDisplayId(displays, hingeClosed = true))
+        // When unfolded, never route to the cover display.
+        assertNull(CoverScreenMath.selectCoverDisplayId(displays, hingeClosed = false))
+    }
+
+    @Test
     fun selectCoverDisplayId_returnsNullWhenMainDisplayIsOn() {
         val displays = listOf(
-            DisplaySnapshot(0, isDefault = true, isPresentation = false, isPrivate = false, isAwakeOrDoze = true, widthDp = 411f, heightDp = 915f),
-            DisplaySnapshot(1, isDefault = false, isPresentation = false, isPrivate = false, isAwakeOrDoze = true, widthDp = 360f, heightDp = 374f),
+            DisplaySnapshot(0, isDefault = true, isBuiltIn = true, isAwakeOrDoze = true, widthDp = 411f, heightDp = 915f),
+            DisplaySnapshot(1, isDefault = false, isBuiltIn = true, isAwakeOrDoze = true, widthDp = 360f, heightDp = 374f),
         )
         assertNull(CoverScreenMath.selectCoverDisplayId(displays))
     }
 
     @Test
-    fun selectCoverDisplayId_ignoresExternalPresentationAndPrivateDisplays() {
+    fun selectCoverDisplayId_ignoresNonBuiltInExternalPresentationAndPrivateDisplays() {
         val displays = listOf(
-            DisplaySnapshot(0, isDefault = true, isPresentation = false, isPrivate = false, isAwakeOrDoze = false, widthDp = 411f, heightDp = 915f),
-            DisplaySnapshot(2, isDefault = false, isPresentation = true, isPrivate = false, isAwakeOrDoze = true, widthDp = 360f, heightDp = 374f),
-            DisplaySnapshot(3, isDefault = false, isPresentation = false, isPrivate = true, isAwakeOrDoze = true, widthDp = 360f, heightDp = 374f),
-            DisplaySnapshot(4, isDefault = false, isPresentation = false, isPrivate = false, isAwakeOrDoze = true, widthDp = 1280f, heightDp = 720f),
+            DisplaySnapshot(0, isDefault = true, isBuiltIn = true, isAwakeOrDoze = false, widthDp = 411f, heightDp = 915f),
+            DisplaySnapshot(2, isDefault = false, isBuiltIn = false, isPresentation = true, isAwakeOrDoze = true, widthDp = 360f, heightDp = 374f),
+            DisplaySnapshot(3, isDefault = false, isBuiltIn = false, isPrivate = true, isAwakeOrDoze = true, widthDp = 360f, heightDp = 374f),
+            DisplaySnapshot(4, isDefault = false, isBuiltIn = false, isAwakeOrDoze = true, widthDp = 1280f, heightDp = 720f),
         )
-        assertNull(CoverScreenMath.selectCoverDisplayId(displays))
+        assertNull(CoverScreenMath.selectCoverDisplayId(displays, hingeClosed = true))
+    }
+
+    @Test
+    fun hingeAngleHelpers_distinguishFoldedAndOpen() {
+        assertTrue(CoverScreenMath.isHingeClosed(0f))
+        assertTrue(CoverScreenMath.isHingeClosed(10f))
+        assertFalse(CoverScreenMath.isHingeClosed(90f))
+        assertFalse(CoverScreenMath.isHingeOpen(10f))
+        assertTrue(CoverScreenMath.isHingeOpen(30f))
+        assertTrue(CoverScreenMath.isHingeOpen(180f))
     }
 
     @Test
@@ -102,5 +139,22 @@ class CoverScreenTest {
 
         val alreadySpeaker = earpiece.copy(route = CallAudioState.ROUTE_SPEAKER)
         assertFalse(CoverScreenMath.shouldAutoSpeaker(onCoverScreen = true, audio = alreadySpeaker))
+    }
+
+    @Test
+    fun slideCommitted_requiresPastThresholdInEitherDirection() {
+        assertFalse(CoverScreenMath.slideCommitted(dragPx = 0f, maxTravelPx = 200f))
+        assertFalse(CoverScreenMath.slideCommitted(dragPx = 100f, maxTravelPx = 200f))
+        assertTrue(CoverScreenMath.slideCommitted(dragPx = 140f, maxTravelPx = 200f))
+        assertTrue(CoverScreenMath.slideCommitted(dragPx = -140f, maxTravelPx = 200f))
+        assertFalse(CoverScreenMath.slideCommitted(dragPx = 140f, maxTravelPx = 0f))
+    }
+
+    @Test
+    fun coverAnswerStyle_roundTripsKeysWithTapDefault() {
+        assertEquals(com.rafyvitto.phoneplus.data.CoverAnswerStyle.TAP, com.rafyvitto.phoneplus.data.CoverAnswerStyle.fromKey(null))
+        assertEquals(com.rafyvitto.phoneplus.data.CoverAnswerStyle.TAP, com.rafyvitto.phoneplus.data.CoverAnswerStyle.fromKey("tap"))
+        assertEquals(com.rafyvitto.phoneplus.data.CoverAnswerStyle.SLIDE, com.rafyvitto.phoneplus.data.CoverAnswerStyle.fromKey("slide"))
+        assertEquals(com.rafyvitto.phoneplus.data.CoverAnswerStyle.TAP, com.rafyvitto.phoneplus.data.CoverAnswerStyle.fromKey("unknown"))
     }
 }

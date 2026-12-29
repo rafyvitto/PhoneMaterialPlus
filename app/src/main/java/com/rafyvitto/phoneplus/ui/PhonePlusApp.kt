@@ -298,6 +298,7 @@ private fun RouteScreen(
         )
         Route.Credits -> com.rafyvitto.phoneplus.ui.settings.CreditsScreen(onBack = back)
         Route.CallRecording -> com.rafyvitto.phoneplus.ui.settings.CallRecordingScreen(vm, onBack = back)
+        Route.CoverScreen -> com.rafyvitto.phoneplus.ui.settings.CoverScreenSettingsScreen(vm, onBack = back)
     }
 }
 
