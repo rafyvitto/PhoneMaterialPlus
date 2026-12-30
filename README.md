@@ -33,9 +33,9 @@
 
 > Contact photos, names and phone numbers have been blurred for privacy.
 
-| Material 3 Expressive | Liquid Glass | Material 3 Frosted | Settings |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/home-expressive.jpg" width="200" alt="Home, Material 3 Expressive" /> | <img src="docs/screenshots/home-liquid-glass.jpg" width="200" alt="Home, Liquid Glass" /> | <img src="docs/screenshots/home-frosted.jpg" width="200" alt="Home, Material 3 Frosted" /> | <img src="docs/screenshots/settings.jpg" width="200" alt="Settings" /> |
+| Aurora Expressive | Material 3 Expressive | Liquid Glass | Material 3 Frosted | Settings |
+|:---:|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/home-aurora.jpg" width="175" alt="Home, Aurora Expressive with scalloped avatars and One UI floating pill" /> | <img src="docs/screenshots/home-expressive.jpg" width="175" alt="Home, Material 3 Expressive" /> | <img src="docs/screenshots/home-liquid-glass.jpg" width="175" alt="Home, Liquid Glass" /> | <img src="docs/screenshots/home-frosted.jpg" width="175" alt="Home, Material 3 Frosted" /> | <img src="docs/screenshots/settings.jpg" width="175" alt="Modernized Settings in Aurora Expressive" /> |
 
 ### Incoming calls
 
@@ -182,7 +182,7 @@ Settings → Calls → Call recording. Off by default.
 - On the glass and Aurora designs, the search bar, dialpad, floating navigation bar, buttons, filters and list rows use floating pill chrome over the backdrop.
 - **Light / Dark / System** theme.
 - **Accent color:** wallpaper (dynamic) or a choice of preset colors, with **color styles** such as Tonal Spot, Vibrant and Expressive.
-- **Navigation bar style (Settings → Appearance):** Choose between the active design system's **Default** navigation bar or the **One UI** floating pill—a compact centered capsule with a seamless feathered progressive bottom blur that smoothly fades out as you scroll down and fades back in as you scroll up. All four tab icons (**Favorites**, **Recents**, **Contacts**, **Voicemail**) feature smooth outlined-to-filled morphing animations.
+- **Navigation bar style (Settings → Appearance):** Choose between the active design system's **Default** navigation bar or the **One UI** floating pill—a compact centered capsule with a seamless feathered progressive bottom blur that smoothly fades out as you scroll down and fades back in as you scroll up. It adapts dynamically to **Aurora Expressive**, **Material 3 Frosted**, **Liquid Glass**, and **Material 3 Expressive**, and all four tab icons (**Favorites**, **Recents**, **Contacts**, **Voicemail**) feature smooth outlined-to-filled morphing animations.
 - **Search & navigation bar shape:** rounded (pill) or squared corners.
 - **Expressive motion:** spring-based animations, shape-morphing buttons and haptic feedback throughout.
 - Adaptive layout, with a navigation rail on tablets and unfolded foldables.
@@ -198,12 +198,13 @@ Settings → Calls → Call recording. Off by default.
 - The layout follows the hinge, so nothing sits in the crease. Folded phones keep the normal layout.
 
 ### Settings
-- Setup shortcuts for the default phone app, full-screen calls on the home screen (Usage access) and the glass call pop-up (Display over other apps). Each one disappears once it's granted.
-- Appearance (theme, design system, bar shape, accent color, color style).
-- Display options: sort contacts by last name, show caller location, black & white caller photo.
-- Calls: blocked numbers, spam & call screening, voicemail, call recording, editable quick responses, calling accounts (SIMs, Wi-Fi calling, call forwarding), sounds and vibration, accessibility (TTY, hearing aids, RTT).
+- **Modernized Foldate-inspired layout:** Live search pill, centered wide-screen column, active Design System **Hero Banner**, grouped `24.dp` section cards with tinted `32.dp` icon tiles, inset hairlines, wrap choice pills, raised segmented pill tracks, and right-aligned live values that dynamically adapt to all four design systems.
+- Setup shortcuts for the default phone app, full-screen calls on the home screen (Usage access), and cover screen / glass call pop-ups (Display over other apps). Each one disappears once it's granted.
+- Appearance (design system, color mode, Aurora rim glow & scalloped badges, navigation bar style, bar shape, accent color, color style).
+- Display options: sort contacts by last name, show caller location, black & white caller photo, nearby places in search.
+- Calls: cover screen (foldables only), blocked numbers, spam & call screening, voicemail, call recording, editable quick responses, calling accounts (SIMs, Wi-Fi calling, call forwarding), sounds and vibration, accessibility (TTY, hearing aids, RTT).
 - Dialpad tones and haptics.
-- **About:** developer card with GitHub links, a **Support development** card with a **Support me on Ko-fi** button, the **Welcome & setup guide** walkthrough, a **Credits** page, and a built-in **update checker**. It looks for newer releases (including alpha pre-releases) on GitHub when you open About, shows the release notes, and downloads the new APK in your browser.
+- **About & In-App GitHub Updater:** Developer card with GitHub links, a **Support development** card with a **Support me on Ko-fi** button, the studio **Welcome & setup guide** walkthrough, a **Credits** page, and a built-in **in-app GitHub updater**. Automatically checks GitHub Releases (including alpha pre-releases) every 12 hours, presents an expressive update dialog with release notes (**Update now**, **Later**, **Skip version**), streams & verifies the APK in-app with live progress, and installs directly via Android's `PackageInstaller` (with automatic resume after granting "Install unknown apps").
 
 ### Not included (yet)
 - **Visual voicemail inside the app** (message list and playback): not planned for now. Carriers like T-Mobile US only allow it in their own app or system phone apps, so PhoneMaterial+ hands off to the carrier's app instead (see [Voicemail](#voicemail)).
