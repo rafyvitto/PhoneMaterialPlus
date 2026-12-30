@@ -399,15 +399,18 @@ internal fun OneUiBottomBlurBackdrop(
         label = "oneUiBlurFade",
     )
     val navBarInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val blurStyle = remember(bgColor) {
+    val blurStyle = remember(bgColor, glass.active) {
         HazeBlurStyle {
             blurEnabled(true)
             blurRadius(22.dp)
-            backgroundColor(bgColor.copy(alpha = 0.20f))
-            colorEffects(listOf(HazeColorEffect.tint(bgColor.copy(alpha = 0.30f))))
-            fallbackColorEffect(HazeColorEffect.tint(bgColor.copy(alpha = 0.72f)))
+            backgroundColor(bgColor.copy(alpha = if (glass.active) 0.10f else 0.20f))
+            colorEffects(listOf(HazeColorEffect.tint(bgColor.copy(alpha = if (glass.active) 0.14f else 0.30f))))
+            fallbackColorEffect(HazeColorEffect.tint(bgColor.copy(alpha = if (glass.active) 0.36f else 0.72f)))
         }
     }
+    val gradientMidAlpha = if (glass.active) 0.16f else 0.45f
+    val gradientLowAlpha = if (glass.active) 0.32f else 0.85f
+    val gradientEndAlpha = if (glass.active) 0.46f else 0.96f
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -438,9 +441,9 @@ internal fun OneUiBottomBlurBackdrop(
                 .background(
                     Brush.verticalGradient(
                         0.0f to Color.Transparent,
-                        0.45f to bgColor.copy(alpha = 0.45f),
-                        0.84f to bgColor.copy(alpha = 0.85f),
-                        1.0f to bgColor.copy(alpha = 0.96f),
+                        0.45f to bgColor.copy(alpha = gradientMidAlpha),
+                        0.84f to bgColor.copy(alpha = gradientLowAlpha),
+                        1.0f to bgColor.copy(alpha = gradientEndAlpha),
                     ),
                 ),
         )
@@ -450,7 +453,8 @@ internal fun OneUiBottomBlurBackdrop(
 /**
  * One UI-style floating bottom navigation pill: a compact centered capsule with a full-height
  * rounded inner pill highlighting the selected tab's icon + bold label. Fades out smoothly on
- * downward scroll and fades back in on upward scroll.
+ * downward scroll and fades back in on upward scroll, while adapting to Frosted Glass, Liquid
+ * Glass, Aurora Expressive, and Material 3 Expressive themes.
  */
 @OptIn(ExperimentalHazeApi::class)
 @Composable
@@ -479,16 +483,19 @@ internal fun OneUiNavBar(
         else -> Color(0xFFF3F3F7).copy(alpha = 0.94f)
     }
     val activeCapsuleColor = when {
+        glass.active -> glass.tint(cs.secondaryContainer)
         glass.isAurora -> (if (isDark) AuroraColors.Cookie else AuroraColors.LightCookie).copy(alpha = 0.96f)
         isDark -> Color(0xFF3C3C40)
         else -> Color(0xFFFFFFFF)
     }
     val activeFg = when {
+        glass.active -> cs.onSecondaryContainer
         glass.isAurora -> if (isDark) Color.White else cs.onSurface
         isDark -> Color.White
         else -> Color(0xFF141417)
     }
     val inactiveFg = when {
+        glass.active -> cs.onSurfaceVariant
         glass.isAurora -> if (isDark) Color(0xFFD5CEF0) else Color(0xFF53486B)
         isDark -> Color(0xFFEAEAEF)
         else -> Color(0xFF42424A)
@@ -499,6 +506,7 @@ internal fun OneUiNavBar(
         else -> BorderStroke(0.6.dp, Color.Black.copy(alpha = 0.06f))
     }
     val activeRim = when {
+        glass.active -> glassBorder(glass)
         glass.isAurora -> auroraRimBorder(rimGlow = glass.auroraRimGlow, dark = isDark, emphasized = true, width = 1.dp)
         isDark -> null
         else -> BorderStroke(0.5.dp, Color.White.copy(alpha = 0.85f))
@@ -519,6 +527,26 @@ internal fun OneUiNavBar(
             .navigationBarsPadding()
             .padding(horizontal = 24.dp, vertical = 10.dp),
     ) {
+        val pillSurfaceModifier = if (glass.active) {
+            Modifier.glassSurface(
+                shape = CircleShape,
+                color = cs.surfaceContainer,
+                hazeState = hazeState,
+                tintAlpha = 0.28f,
+                refraction = 0.45f,
+            )
+        } else {
+            Modifier
+                .shadow(elevation = if (visibilityProgress > 0.2f) 14.dp else 0.dp, shape = CircleShape, clip = false)
+                .clip(CircleShape)
+                .hazeBlur(
+                    input = HazeInput.Backdrop(hazeState),
+                    style = pillBlurStyle,
+                    performanceMode = HazePerformanceMode.Default,
+                )
+                .background(pillColor)
+                .then(outerRim?.let { Modifier.border(it, CircleShape) } ?: Modifier)
+        }
         BoxWithConstraints(
             Modifier
                 .fillMaxWidth()
@@ -530,15 +558,7 @@ internal fun OneUiNavBar(
                     scaleX = s
                     scaleY = s
                 }
-                .shadow(elevation = if (visibilityProgress > 0.2f) 14.dp else 0.dp, shape = CircleShape, clip = false)
-                .clip(CircleShape)
-                .hazeBlur(
-                    input = HazeInput.Backdrop(hazeState),
-                    style = pillBlurStyle,
-                    performanceMode = HazePerformanceMode.Default,
-                )
-                .background(pillColor)
-                .then(outerRim?.let { Modifier.border(it, CircleShape) } ?: Modifier)
+                .then(pillSurfaceModifier)
                 .padding(5.dp),
         ) {
             val itemWidth = maxWidth / TABS.size
@@ -548,7 +568,7 @@ internal fun OneUiNavBar(
                     .offset { androidx.compose.ui.unit.IntOffset(indicatorX.roundToPx(), 0) }
                     .width(itemWidth)
                     .fillMaxHeight()
-                    .then(if (!isDark) Modifier.shadow(2.dp, CircleShape) else Modifier)
+                    .then(if (!isDark && !glass.active) Modifier.shadow(2.dp, CircleShape) else Modifier)
                     .clip(CircleShape)
                     .background(activeCapsuleColor)
                     .then(activeRim?.let { Modifier.border(it, CircleShape) } ?: Modifier),

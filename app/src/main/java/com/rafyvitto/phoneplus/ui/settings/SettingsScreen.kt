@@ -1,110 +1,109 @@
 package com.rafyvitto.phoneplus.ui.settings
 
+import android.Manifest
 import android.provider.Settings
 import android.telecom.TelecomManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Message
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AcUnit
-import androidx.compose.material.icons.outlined.Circle
-import androidx.compose.material.icons.outlined.CropSquare
 import androidx.compose.material.icons.filled.Accessibility
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Dialpad
+import androidx.compose.material.icons.filled.FiberManualRecord
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.Gradient
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.TravelExplore
-import androidx.compose.material.icons.filled.Voicemail
-import android.Manifest
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.FiberManualRecord
-import androidx.compose.material.icons.filled.Gradient
 import androidx.compose.material.icons.filled.PhotoFilter
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.SortByAlpha
+import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.material.icons.filled.Vibration
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Voicemail
 import androidx.compose.material.icons.filled.Wallpaper
-import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.unit.IntOffset
-import kotlin.math.roundToInt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import com.rafyvitto.phoneplus.telecom.IncomingCallPolicy
-import com.rafyvitto.phoneplus.ui.call.GlassCallPopup
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rafyvitto.phoneplus.R
+import com.rafyvitto.phoneplus.telecom.CoverScreenDisplay
+import com.rafyvitto.phoneplus.telecom.IncomingCallPolicy
 import com.rafyvitto.phoneplus.ui.DialerViewModel
 import com.rafyvitto.phoneplus.ui.Route
+import com.rafyvitto.phoneplus.ui.call.GlassCallPopup
 import com.rafyvitto.phoneplus.ui.components.PageScaffold
 import com.rafyvitto.phoneplus.ui.components.PhoneIntents
-import com.rafyvitto.phoneplus.ui.components.SectionHeader
 import com.rafyvitto.phoneplus.ui.theme.AccentColorOption
 import com.rafyvitto.phoneplus.ui.theme.ColorStyleOption
 import com.rafyvitto.phoneplus.ui.theme.DarkThemeOption
 import com.rafyvitto.phoneplus.ui.theme.DesignSystem
-import com.rafyvitto.phoneplus.ui.theme.ExpressiveButtonGroupItem
-import com.rafyvitto.phoneplus.ui.theme.ExpressiveConnectedButtonGroup
-import com.rafyvitto.phoneplus.ui.theme.ExpressiveSegmentedColumn
-import com.rafyvitto.phoneplus.ui.theme.ExpressiveSegmentedRow
-import com.rafyvitto.phoneplus.ui.theme.ExpressiveSwitch
+import com.rafyvitto.phoneplus.ui.theme.LocalGlass
 import com.rafyvitto.phoneplus.ui.theme.M3ExpressiveMotion
 import com.rafyvitto.phoneplus.ui.theme.M3ExpressivePolygons
+import com.rafyvitto.phoneplus.ui.theme.auroraAccentBrush
 import com.rafyvitto.phoneplus.ui.theme.generateStyledColorScheme
+import com.rafyvitto.phoneplus.ui.theme.resolveBadgeShape
+import kotlin.math.roundToInt
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(vm: DialerViewModel, onBack: () -> Unit, onRequestDefaultDialer: () -> Unit) {
     val context = LocalContext.current
@@ -112,349 +111,519 @@ fun SettingsScreen(vm: DialerViewModel, onBack: () -> Unit, onRequestDefaultDial
     val isDefault by vm.isDefaultDialer.collectAsStateWithLifecycle()
     val blocked by vm.blocked.collectAsStateWithLifecycle()
     val theme = settings.theme
-    val appName = androidx.compose.ui.res.stringResource(com.rafyvitto.phoneplus.R.string.app_name)
+    val cs = MaterialTheme.colorScheme
+    val glass = LocalGlass.current
+    val appName = stringResource(R.string.app_name)
+    val versionName = remember(context) { installedAppVersion(context) }
     val locationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     val hasCoverScreen = remember(context) {
-        com.rafyvitto.phoneplus.telecom.CoverScreenDisplay.hasCoverScreenHardware(context)
+        runCatching { CoverScreenDisplay.hasCoverScreenHardware(context) }.getOrDefault(false)
     }
 
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val q = searchQuery.trim()
+    fun matches(vararg terms: String): Boolean =
+        q.isEmpty() || terms.any { it.contains(q, ignoreCase = true) }
+
+    // Re-checked on every resume, so coming back from the system screen hides granted setup prompts.
+    var usageAccess by remember { mutableStateOf(IncomingCallPolicy.hasUsageAccess(context)) }
+    var overlayAllowed by remember { mutableStateOf(GlassCallPopup.canDrawOverlays(context)) }
+    LifecycleResumeEffect(Unit) {
+        usageAccess = IncomingCallPolicy.hasUsageAccess(context)
+        overlayAllowed = GlassCallPopup.canDrawOverlays(context)
+        onPauseOrDispose { }
+    }
+
+    val needsOverlay = !overlayAllowed && (theme.designSystem.isGlass || hasCoverScreen)
+    val showSetupGroup = q.isEmpty() && (!isDefault || !usageAccess || needsOverlay)
+
+    val showAppearance = matches(
+        "appearance", "theme", "design system", "aurora", "frosted", "liquid", "glass",
+        "dark", "light", "system", "navigation bar", "one ui", "pill", "rounded", "squared",
+        "accent", "color", "hue", "rim", "glow", "scalloped", "badges",
+    )
+    val showDisplay = matches(
+        "display", "sort", "last name", "surname", "caller location", "monochrome",
+        "grayscale", "caller photo", "nearby places", "openstreetmap", "search",
+    )
+    val showCalls = matches(
+        "calls", "cover screen", "flip", "blocked", "spam", "screening", "voicemail",
+        "recording", "shizuku", "quick responses", "calling accounts", "sim", "sounds",
+        "vibration", "ringtone", "accessibility", "tty",
+    )
+    val showDialpad = matches("dialpad", "tones", "haptics", "vibrate", "keypad")
+    val showSystem = matches("about", "version", "updates", "github", "credits", "welcome", "guide", appName)
+
     PageScaffold(title = "Settings", onBack = onBack) { padding ->
-        Column(
+        Box(
             modifier = Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(padding)
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 32.dp),
+                .fillMaxWidth()
+                .padding(padding),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            // ---- Setup prompts: each one disappears once its permission is granted -----------
-            // Re-checked on every resume, so coming back from the system screen hides the row.
-            var usageAccess by remember { mutableStateOf(IncomingCallPolicy.hasUsageAccess(context)) }
-            var overlayAllowed by remember { mutableStateOf(GlassCallPopup.canDrawOverlays(context)) }
-            androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
-                usageAccess = IncomingCallPolicy.hasUsageAccess(context)
-                overlayAllowed = GlassCallPopup.canDrawOverlays(context)
-                onPauseOrDispose { }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Default phone app
-                if (!isDefault) {
-                    ExpressiveSegmentedRow(
-                        index = 0,
-                        count = 1,
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                        onClick = onRequestDefaultDialer,
-                    ) {
-                        SettingIcon(Icons.Filled.Phone, highlighted = true)
-                        SettingText(
-                            title = "Set as default phone app",
-                            summary = "Required to make and answer calls",
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-
-                // Full-screen incoming calls on the home screen (needs Usage access)
-                if (!usageAccess) {
-                    ExpressiveSegmentedRow(
-                        index = 0,
-                        count = 1,
-                        onClick = {
-                            runCatching { context.startActivity(IncomingCallPolicy.usageAccessIntent(context)) }
-                                .recoverCatching { context.startActivity(IncomingCallPolicy.usageAccessFallbackIntent()) }
-                        },
-                    ) {
-                        SettingIcon(Icons.Filled.Fullscreen, highlighted = true)
-                        SettingText(
-                            title = "Full-screen calls on the home screen",
-                            summary = "Allow \"Usage access\" so $appName can tell when you're on the home screen. Until then, unlocked calls use the pop-up",
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-
-                // Overlay permission ("Display over other apps"): powers both the glass incoming
-                // call pop-up and the full-screen cover call UI on flip phones (e.g. Z Flip 5/6).
-                if (!overlayAllowed && (theme.designSystem.isGlass || hasCoverScreen)) {
-                    ExpressiveSegmentedRow(
-                        index = 0,
-                        count = 1,
-                        onClick = {
-                            runCatching { context.startActivity(GlassCallPopup.overlaySettingsIntent(context)) }
-                                .recoverCatching { context.startActivity(GlassCallPopup.overlaySettingsFallbackIntent()) }
-                        },
-                    ) {
-                        SettingIcon(Icons.Filled.AcUnit, highlighted = true)
-                        SettingText(
-                            title = when {
-                                hasCoverScreen && theme.designSystem.isGlass -> "Cover screen & ${theme.designSystem.label} call pop-up"
-                                hasCoverScreen -> "Cover screen incoming calls"
-                                else -> "${theme.designSystem.label} call pop-up"
-                            },
-                            summary = when {
-                                hasCoverScreen -> "Allow \"Display over other apps\" so incoming calls appear directly on the outer cover screen when folded"
-                                else -> "Allow \"Display over other apps\" so the incoming-call pop-up can use your glass design. Until then, Android's standard pop-up is used"
-                            },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-            }
-
-            // ---- Appearance ------------------------------------------------------------------
-            SectionHeader("Appearance")
-            ExpressiveConnectedButtonGroup(
-                items = listOf(
-                    ExpressiveButtonGroupItem(DarkThemeOption.SYSTEM, "System", Icons.Filled.BrightnessAuto),
-                    ExpressiveButtonGroupItem(DarkThemeOption.LIGHT, "Light", Icons.Filled.LightMode),
-                    ExpressiveButtonGroupItem(DarkThemeOption.DARK, "Dark", Icons.Filled.DarkMode),
-                ),
-                selectedValue = theme.darkTheme,
-                onSelect = vm::setDarkTheme,
-                height = 48.dp,
-            )
-            Spacer(Modifier.height(12.dp))
-            Text(
-                "Design system",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
-            )
-            ExpressiveSegmentedColumn {
-                DesignSystem.entries.forEachIndexed { i, system ->
-                    ExpressiveSegmentedRow(
-                        index = i,
-                        count = DesignSystem.entries.size,
-                        selected = theme.designSystem == system,
-                        onClick = { vm.setDesignSystem(system) },
-                    ) {
-                        SettingIcon(
-                            when (system) {
-                                DesignSystem.AURORA -> Icons.Filled.AutoAwesome
-                                DesignSystem.EXPRESSIVE -> Icons.Filled.Palette
-                                DesignSystem.FROSTED -> Icons.Filled.AcUnit
-                                DesignSystem.LIQUID -> Icons.Filled.WaterDrop
-                            },
-                            highlighted = theme.designSystem == system,
-                        )
-                        SettingText(system.label, system.description, Modifier.weight(1f))
-                        if (theme.designSystem == system) Icon(Icons.Filled.Check, contentDescription = "Selected")
-                    }
-                }
-            }
-            if (theme.designSystem.isAurora) {
-                Spacer(Modifier.height(12.dp))
-                ExpressiveSegmentedColumn {
-                    AuroraRimGlowRow(
-                        index = 0,
-                        count = 3,
-                        value = theme.auroraRimGlow,
-                        onValueChange = vm::setAuroraRimGlow,
-                    )
-                    ToggleRow(
-                        1,
-                        3,
-                        Icons.Filled.AutoAwesome,
-                        "Scalloped M3E badges",
-                        "Use scalloped Cookie medallions in Settings & About",
-                        theme.scallopedBadges,
-                        vm::setScallopedBadges,
-                    )
-                    ToggleRow(
-                        2,
-                        3,
-                        Icons.Filled.Gradient,
-                        "Aurora backdrop glow",
-                        "Subtle orchid-cyan ambient glow over the velvet plum canvas",
-                        theme.hueBackground,
-                        vm::setHueBackground,
-                    )
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            Text(
-                "Navigation bar style",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
-            )
-            ExpressiveConnectedButtonGroup(
-                items = listOf(
-                    ExpressiveButtonGroupItem(false, "Default", Icons.Outlined.CropSquare),
-                    ExpressiveButtonGroupItem(true, "One UI", Icons.Outlined.Circle),
-                ),
-                selectedValue = settings.oneUiNavBar,
-                onSelect = vm::setOneUiNavBar,
-                height = 48.dp,
-            )
-            Text(
-                if (settings.oneUiNavBar) {
-                    "Floating One UI pill with a blurred bottom edge that fades out when scrolling down and back in when scrolling up"
-                } else {
-                    "Uses the active design system's default navigation bar"
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 12.dp, top = 4.dp),
-            )
-            Spacer(Modifier.height(12.dp))
-            Text(
-                "Search & navigation bar shape",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
-            )
-            ExpressiveConnectedButtonGroup(
-                items = listOf(
-                    ExpressiveButtonGroupItem(false, "Rounded", Icons.Outlined.Circle),
-                    ExpressiveButtonGroupItem(true, "Squared", Icons.Outlined.CropSquare),
-                ),
-                selectedValue = settings.squareBars,
-                onSelect = vm::setSquareBars,
-                height = 48.dp,
-            )
-            Text(
-                when {
-                    settings.oneUiNavBar -> "Applies to the search bar (One UI navigation uses a floating pill)"
-                    theme.designSystem.usesFloatingChrome -> "Applies to the search bar and the floating navigation bar"
-                    else -> "Applies to the search bar (the navigation bar is the standard Material one on this design)"
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 12.dp, top = 4.dp),
-            )
-            if (theme.designSystem.isGlass) {
-                // Only the glass designs draw a hue backdrop behind the app; call screens keep theirs.
-                Spacer(Modifier.height(12.dp))
-                ExpressiveSegmentedColumn {
-                    ToggleRow(
-                        0, 1, Icons.Filled.Gradient, "Hue background",
-                        "Soft colour glow behind the app. Off uses a plain dark grey background (call screens aren't affected)",
-                        theme.hueBackground, vm::setHueBackground,
-                    )
-                }
-            }
-            if (!theme.designSystem.isAurora) {
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    "Accent color",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 720.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 4.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                SettingsSearchPill(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    placeholder = "Search settings",
                 )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 4.dp, vertical = 4.dp),
-                ) {
-                    AccentColorOption.entries.forEach { option ->
-                        AccentSwatch(option, selected = theme.accent == option) { vm.setAccent(option) }
-                    }
-                }
-                Text(
-                    theme.accent.label,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 12.dp, top = 4.dp),
-                )
-                Spacer(Modifier.height(12.dp))
-                ExpressiveSegmentedColumn {
-                    ColorStyleOption.entries.forEachIndexed { i, style ->
-                        ExpressiveSegmentedRow(
-                            index = i,
-                            count = ColorStyleOption.entries.size,
-                            selected = theme.colorStyle == style,
-                            onClick = { vm.setColorStyle(style) },
-                        ) {
-                            StylePreview(style)
-                            SettingText(style.label, style.description, Modifier.weight(1f))
-                            if (theme.colorStyle == style) Icon(Icons.Filled.Check, contentDescription = "Selected")
+
+                // ---- Setup prompts (grouped, each disappears once granted) ----------------------
+                if (showSetupGroup) {
+                    SettingsSectionGroup(title = "Setup needed") {
+                        var addedAny = false
+                        if (!isDefault) {
+                            addedAny = true
+                            SettingsMenuRow(
+                                title = "Set as default phone app",
+                                subtitle = "Required to make and answer calls",
+                                icon = Icons.Filled.Phone,
+                                iconTint = cs.error,
+                                onClick = onRequestDefaultDialer,
+                            )
+                        }
+                        if (!usageAccess) {
+                            if (addedAny) SettingsRowDivider()
+                            addedAny = true
+                            SettingsMenuRow(
+                                title = "Full-screen calls on home screen",
+                                subtitle = "Allow \"Usage access\" so $appName knows when you're on the home screen",
+                                icon = Icons.Filled.Fullscreen,
+                                iconTint = cs.primary,
+                                onClick = {
+                                    runCatching { context.startActivity(IncomingCallPolicy.usageAccessIntent(context)) }
+                                        .recoverCatching { context.startActivity(IncomingCallPolicy.usageAccessFallbackIntent()) }
+                                },
+                            )
+                        }
+                        if (needsOverlay) {
+                            if (addedAny) SettingsRowDivider()
+                            SettingsMenuRow(
+                                title = when {
+                                    hasCoverScreen && theme.designSystem.isGlass -> "Cover screen & ${theme.designSystem.label} pop-up"
+                                    hasCoverScreen -> "Cover screen incoming calls"
+                                    else -> "${theme.designSystem.label} call pop-up"
+                                },
+                                subtitle = when {
+                                    hasCoverScreen -> "Allow \"Display over other apps\" so incoming calls appear on the folded cover screen"
+                                    else -> "Allow \"Display over other apps\" for the ${theme.designSystem.label} incoming-call pop-up"
+                                },
+                                icon = if (hasCoverScreen) Icons.Filled.PhoneAndroid else Icons.Filled.AcUnit,
+                                iconTint = cs.tertiary,
+                                onClick = {
+                                    runCatching { context.startActivity(GlassCallPopup.overlaySettingsIntent(context)) }
+                                        .recoverCatching { context.startActivity(GlassCallPopup.overlaySettingsFallbackIntent()) }
+                                },
+                            )
                         }
                     }
                 }
-            }
 
-            // ---- Display options -------------------------------------------------------------
-            SectionHeader("Display options")
-            ExpressiveSegmentedColumn {
-                ToggleRow(0, 4, Icons.Filled.SortByAlpha, "Sort by last name", "Contacts are ordered by surname", settings.sortByLastName, vm::setSortByLastName)
-                ToggleRow(1, 4, Icons.Filled.LocationOn, "Show caller location", "City or country for unknown numbers", settings.showCallerLocation, vm::setShowCallerLocation)
-                ToggleRow(2, 4, Icons.Filled.PhotoFilter, "Monochrome caller photo", "Black & white photo on the incoming call screen", settings.grayscaleCallerPhoto, vm::setGrayscaleCallerPhoto)
-                ToggleRow(
-                    3,
-                    4,
-                    Icons.Filled.TravelExplore,
-                    "Nearby places in search",
-                    "Find businesses on OpenStreetMap. Sends your search and approximate location",
-                    settings.nearbyPlaces,
-                ) { on ->
-                    vm.setNearbyPlaces(on)
-                    if (on && !vm.hasLocationPermission()) locationLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
-                }
-            }
+                // ---- Appearance (Hero Banner + grouped Foldate card) ----------------------------
+                if (showAppearance) {
+                    SettingsHeroBanner(
+                        title = theme.designSystem.label,
+                        subtitle = theme.designSystem.description,
+                        icon = designSystemIcon(theme.designSystem),
+                        brush = designSystemHeroBrush(theme.designSystem, cs),
+                        badgeText = when (theme.darkTheme) {
+                            DarkThemeOption.SYSTEM -> "Auto"
+                            DarkThemeOption.LIGHT -> "Light"
+                            DarkThemeOption.DARK -> "Dark"
+                        },
+                        iconShape = resolveBadgeShape(glass, M3ExpressivePolygons.Cookie9Sided),
+                    )
 
-            // ---- Calls -------------------------------------------------------------------------
-            SectionHeader("Calls")
-            ExpressiveSegmentedColumn {
-                val callsCount = if (hasCoverScreen) 9 else 8
-                var callRow = 0
-                if (hasCoverScreen) {
-                    NavRow(
-                        callRow++,
-                        callsCount,
-                        Icons.Filled.PhoneAndroid,
-                        "Cover screen",
-                        settings.coverAnswerStyle.label,
-                    ) {
-                        vm.navigate(Route.CoverScreen)
+                    SettingsSectionGroup(title = "Appearance") {
+                        // Design system wrap choice pills
+                        Column(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                text = "Design system",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = cs.onSurface,
+                            )
+                            SettingsChoicePills(
+                                options = DesignSystem.entries,
+                                selected = theme.designSystem,
+                                label = { it.label },
+                                onPick = vm::setDesignSystem,
+                            )
+                        }
+
+                        SettingsRowDivider(inset = 16.dp)
+
+                        // Theme mode raised segmented pill track
+                        Column(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                text = "Color mode",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = cs.onSurface,
+                            )
+                            SettingsSegmentedTrack(
+                                options = DarkThemeOption.entries,
+                                selected = theme.darkTheme,
+                                label = { option ->
+                                    when (option) {
+                                        DarkThemeOption.SYSTEM -> "Follow system"
+                                        DarkThemeOption.LIGHT -> "Light"
+                                        DarkThemeOption.DARK -> "Dark"
+                                    }
+                                },
+                                onPick = vm::setDarkTheme,
+                            )
+                        }
+
+                        if (theme.designSystem.isAurora) {
+                            SettingsRowDivider(inset = 16.dp)
+                            AuroraRimGlowRow(
+                                value = theme.auroraRimGlow,
+                                onValueChange = vm::setAuroraRimGlow,
+                            )
+                            SettingsRowDivider()
+                            SettingsToggleRow(
+                                title = "Scalloped M3E badges",
+                                subtitle = "Use scalloped Cookie medallions in Settings & About",
+                                icon = Icons.Filled.AutoAwesome,
+                                checked = theme.scallopedBadges,
+                                iconTint = cs.tertiary,
+                                onCheckedChange = vm::setScallopedBadges,
+                            )
+                            SettingsRowDivider()
+                            SettingsToggleRow(
+                                title = "Aurora backdrop glow",
+                                subtitle = "Subtle orchid-cyan ambient glow over the velvet plum canvas",
+                                icon = Icons.Filled.Gradient,
+                                checked = theme.hueBackground,
+                                iconTint = cs.primary,
+                                onCheckedChange = vm::setHueBackground,
+                            )
+                        } else if (theme.designSystem.isGlass) {
+                            SettingsRowDivider(inset = 16.dp)
+                            SettingsToggleRow(
+                                title = "Hue background",
+                                subtitle = "Soft colour glow behind the app. Off uses a plain backdrop (call screens aren't affected)",
+                                icon = Icons.Filled.Gradient,
+                                checked = theme.hueBackground,
+                                iconTint = cs.primary,
+                                onCheckedChange = vm::setHueBackground,
+                            )
+                        }
+
+                        SettingsRowDivider(inset = 16.dp)
+
+                        // Navigation bar style
+                        Column(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = "Navigation bar style",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = cs.onSurface,
+                            )
+                            SettingsSegmentedTrack(
+                                options = listOf(false, true),
+                                selected = settings.oneUiNavBar,
+                                label = { oneUi -> if (oneUi) "One UI pill" else "Default" },
+                                onPick = vm::setOneUiNavBar,
+                            )
+                            Text(
+                                text = if (settings.oneUiNavBar) {
+                                    "Floating One UI pill with a blurred bottom edge that fades on scroll"
+                                } else {
+                                    "Uses the active design system's default navigation bar"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = cs.onSurfaceVariant,
+                            )
+                        }
+
+                        SettingsRowDivider(inset = 16.dp)
+
+                        // Search & navigation bar shape
+                        Column(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = "Search & bar shape",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = cs.onSurface,
+                            )
+                            SettingsSegmentedTrack(
+                                options = listOf(false, true),
+                                selected = settings.squareBars,
+                                label = { squared -> if (squared) "Squared" else "Rounded" },
+                                onPick = vm::setSquareBars,
+                            )
+                            Text(
+                                text = when {
+                                    settings.oneUiNavBar -> "Applies to the search bar (One UI navigation uses a floating pill)"
+                                    theme.designSystem.usesFloatingChrome -> "Applies to the search bar and the floating navigation bar"
+                                    else -> "Applies to the search bar"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = cs.onSurfaceVariant,
+                            )
+                        }
+
+                        if (!theme.designSystem.isAurora) {
+                            SettingsRowDivider(inset = 16.dp)
+                            Column(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "Accent color",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = cs.onSurface,
+                                    )
+                                    Text(
+                                        text = theme.accent.label,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = cs.onSurfaceVariant,
+                                    )
+                                }
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    AccentColorOption.entries.forEach { option ->
+                                        AccentSwatch(option, selected = theme.accent == option) { vm.setAccent(option) }
+                                    }
+                                }
+                            }
+
+                            SettingsRowDivider(inset = 16.dp)
+                            Column(
+                                modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+                            ) {
+                                Text(
+                                    text = "Color style",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = cs.onSurface,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                                )
+                                ColorStyleOption.entries.forEachIndexed { idx, style ->
+                                    if (idx > 0) SettingsRowDivider(inset = 58.dp)
+                                    ColorStyleRow(
+                                        style = style,
+                                        selected = theme.colorStyle == style,
+                                        onClick = { vm.setColorStyle(style) },
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
-                NavRow(callRow++, callsCount, Icons.Filled.Block, "Blocked numbers", if (blocked.isEmpty()) "No blocked numbers" else "${blocked.size} blocked") {
-                    vm.navigate(Route.BlockedNumbers)
-                }
-                NavRow(callRow++, callsCount, Icons.Filled.Shield, "Spam & call screening", screeningSummary(settings.screening)) {
-                    vm.navigate(Route.SpamScreening)
-                }
-                NavRow(callRow++, callsCount, Icons.Filled.Voicemail, "Voicemail", "Call voicemail, notifications and your carrier's app") {
-                    vm.openVoicemail()
-                }
-                NavRow(
-                    callRow++, callsCount, Icons.Filled.FiberManualRecord, "Call recording",
-                    if (!settings.callRecording) "Off · uses Shizuku" else "On · auto-record: ${settings.autoRecord.label}",
-                ) { vm.navigate(Route.CallRecording) }
-                NavRow(callRow++, callsCount, Icons.AutoMirrored.Filled.Message, "Quick responses", settings.quickResponses.first()) {
-                    vm.navigate(Route.QuickResponses)
-                }
-                NavRow(callRow++, callsCount, Icons.Filled.SimCard, "Calling accounts", "SIMs, Wi-Fi calling and call forwarding") {
-                    PhoneIntents.open(context, TelecomManager.ACTION_CHANGE_PHONE_ACCOUNTS)
-                }
-                NavRow(callRow++, callsCount, Icons.AutoMirrored.Filled.VolumeUp, "Sounds and vibration", "Ringtone and vibrate for calls") {
-                    PhoneIntents.open(context, Settings.ACTION_SOUND_SETTINGS)
-                }
-                NavRow(callRow, callsCount, Icons.Filled.Accessibility, "Accessibility", "TTY, hearing aids and real-time text") {
-                    PhoneIntents.open(context, Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                }
-            }
 
-            // ---- Dialpad -----------------------------------------------------------------------
-            SectionHeader("Dialpad")
-            ExpressiveSegmentedColumn {
-                ToggleRow(0, 2, Icons.Filled.Dialpad, "Dialpad tones", "Play tones when keys are pressed", settings.dialpadTones, vm::setDialpadTones)
-                ToggleRow(1, 2, Icons.Filled.Vibration, "Dialpad haptics", "Vibrate when keys are pressed", settings.dialpadHaptics, vm::setDialpadHaptics)
-            }
+                // ---- Display options ------------------------------------------------------------
+                if (showDisplay) {
+                    SettingsSectionGroup(title = "Display") {
+                        SettingsToggleRow(
+                            title = "Sort by last name",
+                            subtitle = "Contacts are ordered by surname",
+                            icon = Icons.Filled.SortByAlpha,
+                            checked = settings.sortByLastName,
+                            iconTint = cs.primary,
+                            onCheckedChange = vm::setSortByLastName,
+                        )
+                        SettingsRowDivider()
+                        SettingsToggleRow(
+                            title = "Show caller location",
+                            subtitle = "City or country for unknown numbers",
+                            icon = Icons.Filled.LocationOn,
+                            checked = settings.showCallerLocation,
+                            iconTint = cs.secondary,
+                            onCheckedChange = vm::setShowCallerLocation,
+                        )
+                        SettingsRowDivider()
+                        SettingsToggleRow(
+                            title = "Monochrome caller photo",
+                            subtitle = "Black & white photo on the incoming call screen",
+                            icon = Icons.Filled.PhotoFilter,
+                            checked = settings.grayscaleCallerPhoto,
+                            iconTint = cs.tertiary,
+                            onCheckedChange = vm::setGrayscaleCallerPhoto,
+                        )
+                        SettingsRowDivider()
+                        SettingsToggleRow(
+                            title = "Nearby places in search",
+                            subtitle = "Find businesses on OpenStreetMap using approximate location",
+                            icon = Icons.Filled.TravelExplore,
+                            checked = settings.nearbyPlaces,
+                            iconTint = cs.primary,
+                            onCheckedChange = { on ->
+                                vm.setNearbyPlaces(on)
+                                if (on && !vm.hasLocationPermission()) {
+                                    locationLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                                }
+                            },
+                        )
+                    }
+                }
 
-            // ---- About -------------------------------------------------------------------------
-            SectionHeader("About")
-            ExpressiveSegmentedColumn {
-                NavRow(
-                    0,
-                    1,
-                    Icons.Filled.Info,
-                    "About $appName",
-                    "Version ${runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1.0"} · App updates, setup guide, GitHub & credits",
-                ) { vm.navigate(Route.About) }
+                // ---- Calls ----------------------------------------------------------------------
+                if (showCalls) {
+                    SettingsSectionGroup(title = "Calls") {
+                        if (hasCoverScreen) {
+                            SettingsMenuRow(
+                                title = "Cover screen",
+                                icon = Icons.Filled.PhoneAndroid,
+                                value = settings.coverAnswerStyle.label,
+                                iconTint = cs.tertiary,
+                                onClick = { vm.navigate(Route.CoverScreen) },
+                            )
+                            SettingsRowDivider()
+                        }
+                        SettingsMenuRow(
+                            title = "Blocked numbers",
+                            icon = Icons.Filled.Block,
+                            value = if (blocked.isEmpty()) "None" else "${blocked.size} blocked",
+                            iconTint = cs.error,
+                            onClick = { vm.navigate(Route.BlockedNumbers) },
+                        )
+                        SettingsRowDivider()
+                        SettingsMenuRow(
+                            title = "Spam & call screening",
+                            icon = Icons.Filled.Shield,
+                            value = if (!settings.screening.active) "Off" else "Active",
+                            subtitle = screeningSummary(settings.screening),
+                            iconTint = cs.primary,
+                            onClick = { vm.navigate(Route.SpamScreening) },
+                        )
+                        SettingsRowDivider()
+                        SettingsMenuRow(
+                            title = "Voicemail",
+                            icon = Icons.Filled.Voicemail,
+                            subtitle = "Call voicemail, notifications & carrier app",
+                            iconTint = cs.secondary,
+                            onClick = vm::openVoicemail,
+                        )
+                        SettingsRowDivider()
+                        SettingsMenuRow(
+                            title = "Call recording",
+                            icon = Icons.Filled.FiberManualRecord,
+                            value = if (!settings.callRecording) "Off" else settings.autoRecord.label,
+                            subtitle = if (!settings.callRecording) "Uses Shizuku" else "Auto-record: ${settings.autoRecord.label}",
+                            iconTint = cs.error,
+                            onClick = { vm.navigate(Route.CallRecording) },
+                        )
+                        SettingsRowDivider()
+                        SettingsMenuRow(
+                            title = "Quick responses",
+                            icon = Icons.AutoMirrored.Filled.Message,
+                            subtitle = settings.quickResponses.first(),
+                            iconTint = cs.primary,
+                            onClick = { vm.navigate(Route.QuickResponses) },
+                        )
+                        SettingsRowDivider()
+                        SettingsMenuRow(
+                            title = "Calling accounts",
+                            icon = Icons.Filled.SimCard,
+                            subtitle = "SIMs, Wi-Fi calling & call forwarding",
+                            iconTint = cs.secondary,
+                            onClick = { PhoneIntents.open(context, TelecomManager.ACTION_CHANGE_PHONE_ACCOUNTS) },
+                        )
+                        SettingsRowDivider()
+                        SettingsMenuRow(
+                            title = "Sounds and vibration",
+                            icon = Icons.AutoMirrored.Filled.VolumeUp,
+                            subtitle = "Ringtone and vibrate for calls",
+                            iconTint = cs.tertiary,
+                            onClick = { PhoneIntents.open(context, Settings.ACTION_SOUND_SETTINGS) },
+                        )
+                        SettingsRowDivider()
+                        SettingsMenuRow(
+                            title = "Accessibility",
+                            icon = Icons.Filled.Accessibility,
+                            subtitle = "TTY, hearing aids & real-time text",
+                            iconTint = cs.primary,
+                            onClick = { PhoneIntents.open(context, Settings.ACTION_ACCESSIBILITY_SETTINGS) },
+                        )
+                    }
+                }
+
+                // ---- Dialpad --------------------------------------------------------------------
+                if (showDialpad) {
+                    SettingsSectionGroup(title = "Dialpad") {
+                        SettingsToggleRow(
+                            title = "Dialpad tones",
+                            subtitle = "Play tones when keys are pressed",
+                            icon = Icons.Filled.Dialpad,
+                            checked = settings.dialpadTones,
+                            iconTint = cs.primary,
+                            onCheckedChange = vm::setDialpadTones,
+                        )
+                        SettingsRowDivider()
+                        SettingsToggleRow(
+                            title = "Dialpad haptics",
+                            subtitle = "Vibrate when keys are pressed",
+                            icon = Icons.Filled.Vibration,
+                            checked = settings.dialpadHaptics,
+                            iconTint = cs.secondary,
+                            onCheckedChange = vm::setDialpadHaptics,
+                        )
+                    }
+                }
+
+                // ---- System / About -------------------------------------------------------------
+                if (showSystem) {
+                    SettingsSectionGroup(title = "System") {
+                        SettingsMenuRow(
+                            title = "About $appName",
+                            icon = Icons.Filled.Info,
+                            value = "v$versionName",
+                            subtitle = "App updates, setup guide, GitHub & credits",
+                            iconTint = cs.primary,
+                            onClick = { vm.navigate(Route.About) },
+                        )
+                    }
+                }
+
+                if (!showAppearance && !showDisplay && !showCalls && !showDialpad && !showSystem) {
+                    SettingsSectionGroup {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 28.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "No settings match \"$q\"",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = cs.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -462,170 +631,164 @@ fun SettingsScreen(vm: DialerViewModel, onBack: () -> Unit, onRequestDefaultDial
 
 @Composable
 private fun AuroraRimGlowRow(
-    index: Int,
-    count: Int,
     value: Float,
     onValueChange: (Float) -> Unit,
 ) {
-    val glass = com.rafyvitto.phoneplus.ui.theme.LocalGlass.current
+    val glass = LocalGlass.current
+    val cs = MaterialTheme.colorScheme
     val clamped = value.coerceIn(0f, 1f)
     val pct = (clamped * 100f).roundToInt()
-    ExpressiveSegmentedRow(index = index, count = count) {
-        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "Aurora rim glow",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    "$pct%",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.tertiary,
-                )
-            }
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(30.dp)
-                    .semantics { contentDescription = "Aurora rim glow $pct percent" }
-                    .pointerInput(Unit) {
-                        detectTapGestures { offset ->
-                            if (size.width > 0) onValueChange((offset.x / size.width).coerceIn(0f, 1f))
-                        }
-                    }
-                    .pointerInput(Unit) {
-                        detectHorizontalDragGestures { change, _ ->
-                            change.consume()
-                            if (size.width > 0) onValueChange((change.position.x / size.width).coerceIn(0f, 1f))
-                        }
-                    },
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                val trackHeight = 10.dp
-                val thumbWidth = 4.dp
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(trackHeight)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                ) {
-                    if (clamped > 0.005f) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(clamped)
-                                .height(trackHeight)
-                                .clip(CircleShape)
-                                .background(com.rafyvitto.phoneplus.ui.theme.auroraAccentBrush(dark = glass.dark)),
-                        )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Aurora rim glow",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = cs.onSurface,
+            )
+            Text(
+                text = "$pct%",
+                style = MaterialTheme.typography.labelMedium,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                color = cs.tertiary,
+            )
+        }
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(30.dp)
+                .semantics { contentDescription = "Aurora rim glow $pct percent" }
+                .pointerInput(Unit) {
+                    detectTapGestures { offset ->
+                        if (size.width > 0) onValueChange((offset.x / size.width).coerceIn(0f, 1f))
                     }
                 }
-                val usableWidth = (maxWidth - thumbWidth).coerceAtLeast(0.dp)
-                Box(
-                    modifier = Modifier
-                        .offset { IntOffset((usableWidth * clamped).roundToPx(), 0) }
-                        .size(width = thumbWidth, height = 26.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.onSurface),
-                )
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures { change, _ ->
+                        change.consume()
+                        if (size.width > 0) onValueChange((change.position.x / size.width).coerceIn(0f, 1f))
+                    }
+                },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            val trackHeight = 10.dp
+            val thumbWidth = 4.dp
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(trackHeight)
+                    .clip(CircleShape)
+                    .background(cs.surfaceContainerHighest),
+            ) {
+                if (clamped > 0.005f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(clamped)
+                            .height(trackHeight)
+                            .clip(CircleShape)
+                            .background(auroraAccentBrush(dark = glass.dark)),
+                    )
+                }
             }
-        }
-    }
-}
-
-@Composable
-private fun SettingIcon(icon: ImageVector, highlighted: Boolean = false) {
-    val glass = com.rafyvitto.phoneplus.ui.theme.LocalGlass.current
-    val shape = com.rafyvitto.phoneplus.ui.theme.resolveBadgeShape(glass, M3ExpressivePolygons.Cookie9Sided)
-    val bg = when {
-        glass.isAurora && highlighted -> MaterialTheme.colorScheme.primaryContainer
-        highlighted -> MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.colorScheme.primaryContainer
-    }
-    val tint = when {
-        glass.isAurora && highlighted -> MaterialTheme.colorScheme.tertiary
-        highlighted -> MaterialTheme.colorScheme.onPrimary
-        else -> MaterialTheme.colorScheme.onPrimaryContainer
-    }
-    val rim = if (glass.isAurora && highlighted) com.rafyvitto.phoneplus.ui.theme.glassBorder(glass, emphasized = true) else null
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .clip(shape)
-            .background(bg)
-            .then(if (rim != null) Modifier.border(rim, shape) else Modifier),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(20.dp),
-        )
-    }
-}
-
-@Composable
-private fun SettingText(title: String, summary: String?, modifier: Modifier = Modifier) {
-    Column(modifier.padding(horizontal = 14.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        if (!summary.isNullOrBlank()) {
-            Text(
-                summary,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+            val usableWidth = (maxWidth - thumbWidth).coerceAtLeast(0.dp)
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset((usableWidth * clamped).roundToPx(), 0) }
+                    .size(width = thumbWidth, height = 26.dp)
+                    .clip(CircleShape)
+                    .background(cs.onSurface),
             )
         }
     }
 }
 
 @Composable
-private fun ToggleRow(
-    index: Int,
-    count: Int,
-    icon: ImageVector,
-    title: String,
-    summary: String,
-    checked: Boolean,
-    onChange: (Boolean) -> Unit,
+private fun ColorStyleRow(
+    style: ColorStyleOption,
+    selected: Boolean,
+    onClick: () -> Unit,
 ) {
-    ExpressiveSegmentedRow(index = index, count = count, onClick = { onChange(!checked) }, contentPadding = PaddingValues(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp)) {
-        SettingIcon(icon)
-        SettingText(title, summary, Modifier.weight(1f))
-        ExpressiveSwitch(checked = checked, onCheckedChange = onChange)
-    }
-}
-
-@Composable
-private fun NavRow(index: Int, count: Int, icon: ImageVector, title: String, summary: String?, onClick: () -> Unit) {
-    ExpressiveSegmentedRow(index = index, count = count, onClick = onClick) {
-        SettingIcon(icon)
-        SettingText(title, summary, Modifier.weight(1f))
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    val cs = MaterialTheme.colorScheme
+    val rowBg by animateColorAsState(
+        targetValue = if (selected) cs.primary.copy(alpha = 0.12f) else Color.Transparent,
+        animationSpec = tween(180),
+        label = "ColorStyleRowBg",
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(rowBg)
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .heightIn(min = 54.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        StylePreview(style)
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = style.label,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = if (selected) cs.primary else cs.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = style.description,
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(if (selected) cs.primary else cs.surfaceContainerHighest),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = "Selected",
+                    tint = cs.onPrimary,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+        }
     }
 }
 
 /** Accent swatch: circle at rest, morphs into a 9-sided cookie when selected. */
 @Composable
 private fun AccentSwatch(option: AccentColorOption, selected: Boolean, onClick: () -> Unit) {
-    val ring by animateDpAsState(if (selected) 3.dp else 0.dp, M3ExpressiveMotion.fastSpatial(), label = "ring")
+    val ring by animateDpAsState(if (selected) 2.5.dp else 0.dp, M3ExpressiveMotion.fastSpatial(), label = "ring")
     val shape = if (selected) M3ExpressivePolygons.Cookie9Sided else CircleShape
+    val cs = MaterialTheme.colorScheme
     Box(
         modifier = Modifier
-            .size(52.dp)
-            .border(BorderStroke(ring, MaterialTheme.colorScheme.primary), CircleShape)
-            .padding(5.dp)
+            .size(46.dp)
+            .border(BorderStroke(ring, cs.primary), CircleShape)
+            .padding(4.dp)
             .clip(shape)
             .background(
-                if (option == AccentColorOption.WALLPAPER) MaterialTheme.colorScheme.primary else Color(option.seedColorArgb),
+                if (option == AccentColorOption.WALLPAPER) cs.primary else Color(option.seedColorArgb),
             )
             .clickable(onClick = onClick)
             .semantics {
@@ -635,12 +798,12 @@ private fun AccentSwatch(option: AccentColorOption, selected: Boolean, onClick: 
         contentAlignment = Alignment.Center,
     ) {
         when {
-            selected -> Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+            selected -> Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
             option == AccentColorOption.WALLPAPER -> Icon(
                 Icons.Filled.Wallpaper,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(18.dp),
+                tint = cs.onPrimary,
+                modifier = Modifier.size(17.dp),
             )
         }
     }

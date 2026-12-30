@@ -7,7 +7,6 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
@@ -23,17 +22,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -43,18 +40,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DevicesFold
 import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.Hd
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.WifiCalling3
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -75,12 +72,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -93,9 +96,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rafyvitto.phoneplus.ui.theme.AuroraColors
 import com.rafyvitto.phoneplus.ui.theme.CallColors
 import com.rafyvitto.phoneplus.ui.theme.ExpressiveHeroBadge
 import com.rafyvitto.phoneplus.ui.theme.M3ExpressiveMotion
@@ -104,7 +107,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
 internal enum class WelcomeShowcaseFeatureId {
@@ -134,20 +136,20 @@ internal object WelcomeFeatureShowcaseCatalog {
             chipLabel = "Aurora & Glass",
             eyebrow = "DESIGN SYSTEMS",
             title = "Aurora Expressive & Glass",
-            description = "Velvet plum Aurora surfaces with orchid-cyan rims and scalloped badges, plus AGSL Liquid Glass and M3 Frosted.",
-            badgeIcon = Icons.Default.AutoAwesome,
+            description = "Velvet plum Aurora surfaces with orchid-cyan rims, AGSL Liquid Glass refraction, M3 Frosted acrylic, and One UI floating pill chrome.",
+            badgeIcon = Icons.Filled.AutoAwesome,
             badgeShape = M3ExpressivePolygons.Cookie9Sided,
-            highlights = listOf("Aurora Expressive", "Liquid Glass", "M3 Frosted"),
+            highlights = listOf("Aurora Expressive", "Liquid Glass", "One UI Pill"),
         ),
         WelcomeShowcaseFeature(
             id = WelcomeShowcaseFeatureId.INCOMING_CALLS,
             chipLabel = "Incoming Calls",
             eyebrow = "FULL-SCREEN & POP-UP",
             title = "HD Caller Photo & Glass Pop-up",
-            description = "Full-bleed high-resolution caller photos on your home and lock screen, plus a compact pop-up while inside other apps.",
-            badgeIcon = Icons.Default.Fullscreen,
+            description = "Full-bleed high-resolution caller photos on your home and lock screen, plus a compact glass pop-up while inside other apps.",
+            badgeIcon = Icons.Filled.Fullscreen,
             badgeShape = M3ExpressivePolygons.Cookie12Sided,
-            highlights = listOf("HD Caller Backdrop", "Swipe Answer Orb", "Smart Home Detection"),
+            highlights = listOf("HD Caller Backdrop", "Balanced Controls", "Smart Home Detection"),
         ),
         WelcomeShowcaseFeature(
             id = WelcomeShowcaseFeatureId.SPAM_AND_RECORDING,
@@ -155,19 +157,19 @@ internal object WelcomeFeatureShowcaseCatalog {
             eyebrow = "SCREENING & RECORDING",
             title = "Spam Screening & Call Recording",
             description = "Silence unknown or spoofed callers, block number prefixes, and record calls via Shizuku with live Wi-Fi & HD badges.",
-            badgeIcon = Icons.Default.Shield,
+            badgeIcon = Icons.Filled.Shield,
             badgeShape = M3ExpressivePolygons.Clover4Leaf,
             highlights = listOf("Caller Screening", "Shizuku Recording", "HD / Wi-Fi Badges"),
         ),
         WelcomeShowcaseFeature(
             id = WelcomeShowcaseFeatureId.ADAPTIVE_FOLDABLE,
             chipLabel = "Foldables",
-            eyebrow = "ADAPTIVE LAYOUTS",
-            title = "Two-Pane & Tabletop Foldables",
-            description = "Unfold into side-by-side lists and contact details, or rest half-open in tabletop mode during calls.",
-            badgeIcon = Icons.Default.DevicesFold,
+            eyebrow = "ADAPTIVE & COVER SCREEN",
+            title = "Dual-Pane, Tabletop & Flip Cover",
+            description = "Unfold into hinge-aware two-pane contacts, fold half-open for tabletop calls, or answer directly from the Galaxy Z Flip outer cover screen.",
+            badgeIcon = Icons.Filled.DevicesFold,
             badgeShape = M3ExpressivePolygons.Sunny,
-            highlights = listOf("Dual-Pane Contacts", "Hinge-Aware Split", "Tabletop Call UI"),
+            highlights = listOf("Flip Cover Calls", "Hinge-Aware Split", "Tabletop Mode"),
         ),
         WelcomeShowcaseFeature(
             id = WelcomeShowcaseFeatureId.M3_EXPRESSIVE_MOTION,
@@ -175,7 +177,7 @@ internal object WelcomeFeatureShowcaseCatalog {
             eyebrow = "MATERIAL 3 1.5.0",
             title = "Expressive Controls & Physics",
             description = "Canonical 6-spring Spatial & Effects motion, RoundedPolygon avatars, morphing switches, and connected button groups.",
-            badgeIcon = Icons.Default.AutoAwesome,
+            badgeIcon = Icons.Filled.AutoAwesome,
             badgeShape = M3ExpressivePolygons.SoftBurst,
             highlights = listOf("6-Spring Physics", "Polygon Avatars", "Connected Buttons"),
         ),
@@ -193,9 +195,9 @@ private fun rememberReducedMotion(): Boolean {
 }
 
 /**
- * Interactive Material 3 Expressive feature tour card ported from LauncherMaterialPlus's
- * WelcomeFeatureShowcaseCard. Auto-advances smoothly through PhoneMaterial+'s capabilities,
- * supports swipe & chip jumps, and pauses when the user taps pause or interacts manually.
+ * Studio-grade interactive feature showcase card (modernized to match LauncherMaterialPlus commit
+ * `7b34516`): crisp Foldate pill tabs, deep obsidian studio render stages with realistic mini-device
+ * diagrams, and clean caption & highlight pills.
  */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -209,30 +211,29 @@ fun WelcomeFeatureShowcaseCard(
     val reducedMotion = rememberReducedMotion()
     var autoPlay by remember(reducedMotion) { mutableStateOf(!reducedMotion) }
 
-    val loopPhase = if (reducedMotion) {
-        0.28f
+    val masterPhase = if (reducedMotion) {
+        0.24f
     } else {
-        val infiniteTransition = rememberInfiniteTransition(label = "WelcomeShowcaseClock")
+        val infiniteTransition = rememberInfiniteTransition(label = "WelcomeStudioClock")
         infiniteTransition.animateFloat(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 3600, easing = LinearEasing),
+                animation = tween(durationMillis = 10800, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart,
             ),
-            label = "WelcomeShowcasePhase",
+            label = "WelcomeStudioPhase",
         ).value
     }
 
     val spatialSlowSpec = if (reducedMotion) snap<Float>() else MaterialTheme.motionScheme.slowSpatialSpec()
     val spatialDefaultSpec = if (reducedMotion) snap<Float>() else MaterialTheme.motionScheme.defaultSpatialSpec()
-    val cornerChipSpec = if (reducedMotion) snap<Dp>() else MaterialTheme.motionScheme.fastSpatialSpec()
     val effectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
     val contentFadeSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
 
     LaunchedEffect(reducedMotion, autoPlay, pagerState.currentPage, pagerState.isScrollInProgress, features.size) {
         if (reducedMotion || !autoPlay || pagerState.isScrollInProgress) return@LaunchedEffect
-        delay(4000L)
+        delay(5600L)
         if (!pagerState.isScrollInProgress && autoPlay) {
             val next = (pagerState.currentPage + 1) % features.size
             pagerState.animateScrollToPage(next, animationSpec = spatialSlowSpec)
@@ -243,15 +244,16 @@ fun WelcomeFeatureShowcaseCard(
     val activeFeature = features[pagerState.currentPage]
 
     Surface(
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(26.dp),
         color = cs.surfaceContainerLow,
-        border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.55f)),
+        border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.42f)),
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            // Top bar: Foldate-style crisp pill tabs + pause/play toggle
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -266,20 +268,15 @@ fun WelcomeFeatureShowcaseCard(
                 ) {
                     features.forEachIndexed { idx, feature ->
                         val isSelected = pagerState.currentPage == idx
-                        val chipBg by animateColorAsState(
+                        val pillBg by animateColorAsState(
                             targetValue = if (isSelected) cs.primary else cs.surfaceContainerHigh,
                             animationSpec = effectsSpec,
-                            label = "TourChipBg_$idx",
+                            label = "StudioPillBg_$idx",
                         )
-                        val chipFg by animateColorAsState(
+                        val pillFg by animateColorAsState(
                             targetValue = if (isSelected) cs.onPrimary else cs.onSurfaceVariant,
                             animationSpec = effectsSpec,
-                            label = "TourChipFg_$idx",
-                        )
-                        val corner by animateDpAsState(
-                            targetValue = if (isSelected) 16.dp else 10.dp,
-                            animationSpec = cornerChipSpec,
-                            label = "TourChipCorner_$idx",
+                            label = "StudioPillFg_$idx",
                         )
                         Box(
                             modifier = Modifier
@@ -300,17 +297,16 @@ fun WelcomeFeatureShowcaseCard(
                             contentAlignment = Alignment.Center,
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(corner),
-                                color = chipBg,
-                                contentColor = chipFg,
-                                modifier = Modifier.clip(RoundedCornerShape(corner)),
+                                shape = CircleShape,
+                                color = pillBg,
+                                contentColor = pillFg,
                             ) {
                                 Text(
                                     text = feature.chipLabel,
                                     style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                                     maxLines = 1,
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
                                 )
                             }
                         }
@@ -330,7 +326,7 @@ fun WelcomeFeatureShowcaseCard(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = if (autoPlay && !reducedMotion) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            imageVector = if (autoPlay && !reducedMotion) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                             contentDescription = if (autoPlay && !reducedMotion) "Pause showcase" else "Play showcase",
                             tint = if (!reducedMotion) cs.primary else cs.onSurfaceVariant.copy(alpha = 0.38f),
                             modifier = Modifier.size(18.dp),
@@ -339,11 +335,12 @@ fun WelcomeFeatureShowcaseCard(
                 }
             }
 
+            // Studio-Grade Animated Render Stage (Foldate-inspired dark obsidian canvas)
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (isLargeScreen) 236.dp else 214.dp)
+                    .height(if (isLargeScreen) 276.dp else 244.dp)
                     .semantics {
                         customActions = listOf(
                             CustomAccessibilityAction("Previous feature") {
@@ -363,35 +360,19 @@ fun WelcomeFeatureShowcaseCard(
                 pageSpacing = 12.dp,
             ) { page ->
                 val feature = features[page]
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = cs.surfaceContainerLowest,
-                    border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.45f)),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(
-                                        cs.primaryContainer.copy(alpha = 0.45f),
-                                        cs.surfaceContainerLow,
-                                        cs.tertiaryContainer.copy(alpha = 0.36f),
-                                    ),
-                                ),
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        ShowcaseVisualStage(featureId = feature.id, phase = loopPhase)
-                    }
+                StudioStageFrame(accentPrimary = cs.primary, accentTertiary = cs.tertiary) {
+                    ShowcaseVisualStage(
+                        featureId = feature.id,
+                        masterPhase = masterPhase,
+                    )
                 }
             }
 
+            // Clean Feature Caption + Highlight Pills
             AnimatedContent(
                 targetState = activeFeature,
                 transitionSpec = { fadeIn(contentFadeSpec) togetherWith fadeOut(contentFadeSpec) },
-                label = "ShowcaseFeatureCopy",
+                label = "WelcomeStudioCaption",
             ) { feature ->
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
@@ -400,19 +381,20 @@ fun WelcomeFeatureShowcaseCard(
                     ) {
                         ExpressiveHeroBadge(
                             icon = feature.badgeIcon,
+                            size = 44.dp,
+                            iconSize = 21.dp,
                             shape = feature.badgeShape,
-                            size = 46.dp,
-                            iconSize = 22.dp,
-                            containerColor = cs.primaryContainer,
-                            contentColor = cs.onPrimaryContainer,
+                            containerColor = cs.primary.copy(alpha = 0.16f),
+                            contentColor = cs.primary,
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "${pagerState.currentPage + 1}/${features.size} • ${feature.eyebrow}",
-                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                text = feature.eyebrow,
+                                style = MaterialTheme.typography.labelSmall,
                                 fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold,
                                 color = cs.primary,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp,
                             )
                             Text(
                                 text = feature.title,
@@ -429,22 +411,23 @@ fun WelcomeFeatureShowcaseCard(
                         text = feature.description,
                         style = MaterialTheme.typography.bodySmall,
                         color = cs.onSurfaceVariant,
+                        lineHeight = 19.sp,
                     )
 
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        feature.highlights.forEachIndexed { hIdx, label ->
+                        feature.highlights.forEach { tag ->
                             Surface(
                                 shape = CircleShape,
-                                color = if (hIdx == 0) cs.secondaryContainer else cs.surfaceContainerHigh,
-                                contentColor = if (hIdx == 0) cs.onSecondaryContainer else cs.onSurfaceVariant,
+                                color = cs.surfaceContainerHigh,
                             ) {
                                 Text(
-                                    text = label,
+                                    text = tag,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
+                                    color = cs.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                 )
                             }
@@ -453,6 +436,7 @@ fun WelcomeFeatureShowcaseCard(
                 }
             }
 
+            // Pill Page Dots
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -466,7 +450,7 @@ fun WelcomeFeatureShowcaseCard(
                     ExpressivePageDot(
                         selected = pagerState.currentPage == idx,
                         activeColor = cs.primary,
-                        inactiveColor = cs.outlineVariant,
+                        inactiveColor = cs.outlineVariant.copy(alpha = 0.55f),
                     )
                 }
             }
@@ -502,217 +486,571 @@ private fun ExpressivePageDot(
     )
 }
 
+/**
+ * Deep obsidian studio backdrop modeled on Foldate & LauncherMaterialPlus showcase cards,
+ * softly bloomed with the active theme's primary/tertiary accents so mini-device renders pop.
+ */
 @Composable
-private fun ShowcaseVisualStage(featureId: WelcomeShowcaseFeatureId, phase: Float) {
+private fun StudioStageFrame(
+    accentPrimary: Color,
+    accentTertiary: Color,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val stageShape = RoundedCornerShape(22.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(stageShape)
+            .background(Color(0xFF0A0B14))
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(accentPrimary.copy(alpha = 0.22f), Color.Transparent),
+                    center = Offset(120f, 80f),
+                    radius = 420f,
+                ),
+            )
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(accentTertiary.copy(alpha = 0.18f), Color.Transparent),
+                    center = Offset(640f, 440f),
+                    radius = 440f,
+                ),
+            )
+            .border(1.dp, Color.White.copy(alpha = 0.10f), stageShape),
+        content = content,
+    )
+}
+
+@Composable
+private fun ShowcaseVisualStage(
+    featureId: WelcomeShowcaseFeatureId,
+    masterPhase: Float,
+) {
+    val fastPhase = (masterPhase * 3f) % 1f
     when (featureId) {
-        WelcomeShowcaseFeatureId.DESIGN_SYSTEMS -> DesignSystemsRender(phase)
-        WelcomeShowcaseFeatureId.INCOMING_CALLS -> IncomingCallRender(phase)
-        WelcomeShowcaseFeatureId.SPAM_AND_RECORDING -> ProtectionRender(phase)
-        WelcomeShowcaseFeatureId.ADAPTIVE_FOLDABLE -> FoldableSplitRender(phase)
-        WelcomeShowcaseFeatureId.M3_EXPRESSIVE_MOTION -> M3ExpressiveControlsRender(phase)
+        WelcomeShowcaseFeatureId.DESIGN_SYSTEMS -> DesignSystemsStudioRender(masterPhase)
+        WelcomeShowcaseFeatureId.INCOMING_CALLS -> IncomingCallsStudioRender(fastPhase)
+        WelcomeShowcaseFeatureId.SPAM_AND_RECORDING -> ProtectionStudioRender(fastPhase)
+        WelcomeShowcaseFeatureId.ADAPTIVE_FOLDABLE -> FoldableStudioRender(masterPhase)
+        WelcomeShowcaseFeatureId.M3_EXPRESSIVE_MOTION -> ExpressiveControlsStudioRender(fastPhase)
     }
 }
 
 private fun pingPong(phase: Float): Float = (0.5f - 0.5f * cos(phase * 2f * PI.toFloat()))
 
-@Composable
-private fun DesignSystemsRender(phase: Float) {
-    val cs = MaterialTheme.colorScheme
-    val sweep = pingPong(phase)
-    val tiltX = sin(phase * 2f * PI.toFloat()) * 14f
+// ================================================================================================
+// Shared Studio Mini-Device Canvas Helpers
+// ================================================================================================
 
+private data class StyleVisualSpec(
+    val tint: Color,
+    val alpha: Float,
+    val rim: Brush,
+    val primary: Color,
+    val secondary: Color,
+)
+
+private fun DrawScope.drawStudioBezel(
+    rect: Rect,
+    cornerRadius: Float,
+    accent: Color,
+) {
+    drawRoundRect(
+        brush = Brush.linearGradient(
+            listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.06f), accent.copy(alpha = 0.28f)),
+            start = rect.topLeft,
+            end = rect.bottomRight,
+        ),
+        topLeft = Offset(rect.left - 2.5f, rect.top - 2.5f),
+        size = Size(rect.width + 5f, rect.height + 5f),
+        cornerRadius = CornerRadius(cornerRadius + 2.5f, cornerRadius + 2.5f),
+    )
+}
+
+private fun DrawScope.drawMiniGlassSurface(
+    rect: Rect,
+    fill: Color,
+    rimBrush: Brush?,
+    cornerRadius: Float,
+) {
+    val cr = CornerRadius(cornerRadius, cornerRadius)
+    drawRoundRect(color = fill, topLeft = rect.topLeft, size = rect.size, cornerRadius = cr)
+    if (rimBrush != null) {
+        drawRoundRect(
+            brush = rimBrush,
+            topLeft = rect.topLeft,
+            size = rect.size,
+            cornerRadius = cr,
+            style = Stroke(width = 1.6f),
+        )
+    }
+}
+
+@Composable
+private fun StudioModePills(
+    labels: List<String>,
+    activeIdx: Int,
+    activeColors: List<Color>,
+) {
     Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 18.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Liquid Glass preview card
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(22.dp))
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(cs.primary.copy(alpha = 0.24f), cs.tertiary.copy(alpha = 0.14f)),
-                        start = Offset(sweep * 180f, 0f),
-                        end = Offset(180f + sweep * 120f, 220f),
-                    ),
-                )
-                .border(
-                    width = 1.4.dp,
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.78f),
-                            Color.White.copy(alpha = 0.18f),
-                            cs.primary.copy(alpha = 0.55f),
-                        ),
-                        start = Offset(tiltX * 3f, 0f),
-                        end = Offset(160f + tiltX * 4f, 180f),
-                    ),
-                    shape = RoundedCornerShape(22.dp),
-                )
-                .padding(12.dp),
-        ) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.SpaceBetween,
+        labels.forEachIndexed { idx, label ->
+            val active = idx == activeIdx
+            val activeTint = activeColors.getOrElse(idx) { AuroraColors.Orchid }
+            Surface(
+                shape = CircleShape,
+                color = if (active) activeTint.copy(alpha = 0.26f) else Color.White.copy(alpha = 0.06f),
+                border = if (active) BorderStroke(1.dp, Color.White.copy(alpha = 0.45f)) else null,
             ) {
-                Surface(shape = CircleShape, color = cs.primaryContainer.copy(alpha = 0.85f)) {
-                    Text(
-                        text = "Liquid Glass",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = cs.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                Text(
+                    text = label,
+                    fontSize = 10.sp,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    color = if (active) Color.White else Color.White.copy(alpha = 0.55f),
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+        }
+    }
+}
+
+// ================================================================================================
+// Stage 1: Aurora Expressive / Liquid Glass / M3 Frosted Studio Mini-Dialer
+// ================================================================================================
+
+@Composable
+private fun DesignSystemsStudioRender(masterPhase: Float) {
+    val styleLabels = listOf("Aurora Expressive", "Liquid Glass", "M3 Frosted")
+    val activeIdx = ((masterPhase * 3f).toInt()).coerceIn(0, 2)
+    val localT = (masterPhase * 3f) % 1f
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        StudioModePills(
+            labels = styleLabels,
+            activeIdx = activeIdx,
+            activeColors = listOf(AuroraColors.Orchid, Color.White, AuroraColors.Cyan),
+        )
+
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(top = 10.dp),
+        ) {
+            val w = size.width
+            val h = size.height
+            val sweepX = pingPong(localT) * w
+
+            val spec = when (activeIdx) {
+                0 -> StyleVisualSpec(
+                    tint = Color(0xFF231A3E),
+                    alpha = 0.90f,
+                    rim = Brush.linearGradient(
+                        listOf(AuroraColors.Orchid, AuroraColors.Iris, AuroraColors.Cyan),
+                        start = Offset(sweepX * 0.25f, 0f),
+                        end = Offset(w, h),
+                    ),
+                    primary = AuroraColors.Orchid,
+                    secondary = AuroraColors.Cyan,
+                )
+                1 -> StyleVisualSpec(
+                    tint = Color.White,
+                    alpha = 0.16f,
+                    rim = Brush.linearGradient(
+                        listOf(Color.White.copy(alpha = 0.92f), Color.White.copy(alpha = 0.20f), AuroraColors.Cyan.copy(alpha = 0.75f)),
+                        start = Offset(sweepX * 0.6f, 0f),
+                        end = Offset(sweepX * 0.6f + w * 0.45f, h),
+                    ),
+                    primary = Color(0xFF9CEBFF),
+                    secondary = Color(0xFFE0C3FF),
+                )
+                else -> StyleVisualSpec(
+                    tint = Color(0xFF2B2F40),
+                    alpha = 0.76f,
+                    rim = Brush.linearGradient(
+                        listOf(Color.White.copy(alpha = 0.36f), Color.White.copy(alpha = 0.10f)),
+                    ),
+                    primary = Color(0xFFAFB8FF),
+                    secondary = Color(0xFF72D8EB),
+                )
+            }
+
+            // Realistic mini-phone dialer centered in studio frame
+            val devH = h * 0.94f
+            val devW = (devH * 1.44f).coerceAtMost(w * 0.88f)
+            val rect = Rect(
+                left = (w - devW) * 0.5f,
+                top = (h - devH) * 0.5f,
+                right = (w + devW) * 0.5f,
+                bottom = (h + devH) * 0.5f,
+            )
+            val cr = rect.height * 0.10f
+            drawStudioBezel(rect, cr, spec.secondary)
+
+            val screenPath = Path().apply {
+                addRoundRect(RoundRect(rect, CornerRadius(cr, cr)))
+            }
+            clipPath(screenPath) {
+                // Dark ambient phone canvas
+                drawRect(
+                    brush = Brush.linearGradient(
+                        listOf(Color(0xFF20133D), Color(0xFF121024), Color(0xFF0D2138)),
+                        start = rect.topLeft,
+                        end = rect.bottomRight,
+                    ),
+                    topLeft = rect.topLeft,
+                    size = rect.size,
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(spec.primary.copy(alpha = 0.34f), Color.Transparent),
+                        center = Offset(rect.left + rect.width * 0.78f, rect.top + rect.height * 0.24f),
+                        radius = rect.width * 0.45f,
+                    ),
+                    radius = rect.width * 0.45f,
+                    center = Offset(rect.left + rect.width * 0.78f, rect.top + rect.height * 0.24f),
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(spec.secondary.copy(alpha = 0.26f), Color.Transparent),
+                        center = Offset(rect.left + rect.width * 0.20f, rect.top + rect.height * 0.76f),
+                        radius = rect.width * 0.42f,
+                    ),
+                    radius = rect.width * 0.42f,
+                    center = Offset(rect.left + rect.width * 0.20f, rect.top + rect.height * 0.76f),
+                )
+
+                val padX = rect.width * 0.065f
+                // Top search bar pill
+                val searchRect = Rect(
+                    left = rect.left + padX,
+                    top = rect.top + rect.height * 0.10f,
+                    right = rect.right - padX,
+                    bottom = rect.top + rect.height * 0.25f,
+                )
+                drawMiniGlassSurface(searchRect, spec.tint.copy(alpha = spec.alpha), spec.rim, searchRect.height * 0.5f)
+                drawCircle(
+                    color = spec.primary,
+                    radius = searchRect.height * 0.25f,
+                    center = Offset(searchRect.left + searchRect.height * 0.55f, searchRect.center.y),
+                )
+                drawRoundRect(
+                    color = Color.White.copy(alpha = 0.45f),
+                    topLeft = Offset(searchRect.left + searchRect.height * 1.05f, searchRect.center.y - 3f),
+                    size = Size(searchRect.width * 0.36f, 6f),
+                    cornerRadius = CornerRadius(3f, 3f),
+                )
+
+                // Recent call rows (left column) + Dialpad preview card (right column)
+                val midX = rect.left + rect.width * 0.52f
+                val rowColors = listOf(Color(0xFFD29AF7), Color(0xFF5ED0FC), Color(0xFF4ADE80))
+                val rowStartY = rect.top + rect.height * 0.31f
+                val rowH = rect.height * 0.135f
+                for (i in 0 until 3) {
+                    val ry = rowStartY + i * (rowH + rect.height * 0.035f)
+                    val rowRect = Rect(rect.left + padX, ry, midX - padX * 0.35f, ry + rowH)
+                    drawMiniGlassSurface(rowRect, spec.tint.copy(alpha = spec.alpha * 0.92f), spec.rim, rowH * 0.42f)
+                    drawCircle(
+                        color = rowColors[i],
+                        radius = rowH * 0.32f,
+                        center = Offset(rowRect.left + rowH * 0.50f, rowRect.center.y),
+                    )
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 0.85f),
+                        topLeft = Offset(rowRect.left + rowH * 0.98f, rowRect.top + rowH * 0.26f),
+                        size = Size(rowRect.width * 0.42f, rowH * 0.20f),
+                        cornerRadius = CornerRadius(3f, 3f),
+                    )
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 0.40f),
+                        topLeft = Offset(rowRect.left + rowH * 0.98f, rowRect.top + rowH * 0.58f),
+                        size = Size(rowRect.width * 0.28f, rowH * 0.15f),
+                        cornerRadius = CornerRadius(3f, 3f),
                     )
                 }
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color.White.copy(alpha = 0.16f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.45f)),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(M3ExpressivePolygons.Cookie9Sided)
-                                .background(cs.primary),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Icons.Default.Call, contentDescription = null, tint = cs.onPrimary, modifier = Modifier.size(13.dp))
-                        }
-                        Text("Dialer", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = cs.onSurface)
+
+                // Right column: Frosted mini dialpad preview
+                val padRect = Rect(
+                    left = midX + padX * 0.25f,
+                    top = rowStartY,
+                    right = rect.right - padX,
+                    bottom = rowStartY + rowH * 3f + rect.height * 0.07f,
+                )
+                drawMiniGlassSurface(padRect, spec.tint.copy(alpha = spec.alpha), spec.rim, rect.height * 0.08f)
+                val cols = 3
+                val rows = 3
+                val cellW = (padRect.width - 16f) / cols
+                val cellH = (padRect.height - 16f) / rows
+                val keyR = minOf(cellW, cellH) * 0.32f
+                for (r in 0 until rows) {
+                    for (c in 0 until cols) {
+                        val cx = padRect.left + 8f + cellW * (c + 0.5f)
+                        val cy = padRect.top + 8f + cellH * (r + 0.5f)
+                        drawCircle(
+                            color = Color.White.copy(alpha = if (r == 1 && c == 1) 0.26f else 0.12f),
+                            radius = keyR,
+                            center = Offset(cx, cy),
+                        )
                     }
                 }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(30.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.18f))
-                        .border(1.dp, Color.White.copy(alpha = 0.50f), CircleShape),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        listOf(cs.primary, cs.secondary, cs.tertiary, cs.primaryContainer).forEach { c ->
-                            Box(
-                                modifier = Modifier
-                                    .size(16.dp)
-                                    .clip(RoundedCornerShape(5.dp))
-                                    .background(c),
-                            )
-                        }
-                    }
+
+                // Bottom floating One UI / Glass navigation pill
+                val pillW = rect.width * 0.54f
+                val pillH = rect.height * 0.135f
+                val pillRect = Rect(
+                    left = rect.center.x - pillW * 0.5f,
+                    top = rect.bottom - pillH - rect.height * 0.055f,
+                    right = rect.center.x + pillW * 0.5f,
+                    bottom = rect.bottom - rect.height * 0.055f,
+                )
+                drawMiniGlassSurface(pillRect, spec.tint.copy(alpha = spec.alpha), spec.rim, pillH * 0.5f)
+                // Active indicator pill inside nav bar
+                val activeTabIdx = ((localT * 3f).toInt()).coerceIn(0, 2)
+                val tabW = pillRect.width / 3f
+                drawRoundRect(
+                    color = spec.primary.copy(alpha = 0.36f),
+                    topLeft = Offset(pillRect.left + tabW * activeTabIdx + 4f, pillRect.top + 3f),
+                    size = Size(tabW - 8f, pillH - 6f),
+                    cornerRadius = CornerRadius(pillH * 0.5f, pillH * 0.5f),
+                )
+                for (t in 0 until 3) {
+                    drawCircle(
+                        color = if (t == activeTabIdx) Color.White else Color.White.copy(alpha = 0.45f),
+                        radius = pillH * 0.20f,
+                        center = Offset(pillRect.left + tabW * (t + 0.5f), pillRect.center.y),
+                    )
+                }
+
+                // Liquid Glass diagonal specular reflection sweep
+                if (activeIdx == 1) {
+                    val bandX = rect.left + (rect.width + rect.height) * localT - rect.height * 0.5f
+                    drawLine(
+                        brush = Brush.linearGradient(
+                            listOf(Color.Transparent, Color.White.copy(alpha = 0.28f), Color.Transparent),
+                            start = Offset(bandX - 40f, rect.top),
+                            end = Offset(bandX + 40f, rect.bottom),
+                        ),
+                        start = Offset(bandX, rect.top - 20f),
+                        end = Offset(bandX - rect.height * 0.45f, rect.bottom + 20f),
+                        strokeWidth = rect.width * 0.16f,
+                    )
                 }
             }
         }
+    }
+}
 
-        // Aurora Expressive preview card
+// ================================================================================================
+// Stage 2: Full-Screen HD Incoming Call + Compact Glass Pop-up
+// ================================================================================================
+
+@Composable
+private fun IncomingCallsStudioRender(phase: Float) {
+    val showPopup = phase >= 0.52f
+    val pulse = pingPong(phase * 2f)
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        StudioModePills(
+            labels = listOf("Full-Screen HD", "In-App Glass Pop-up"),
+            activeIdx = if (showPopup) 1 else 0,
+            activeColors = listOf(AuroraColors.Orchid, AuroraColors.Cyan),
+        )
+
         Box(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(22.dp))
-                .background(com.rafyvitto.phoneplus.ui.theme.AuroraColors.Card)
-                .border(
-                    width = 1.4.dp,
-                    brush = com.rafyvitto.phoneplus.ui.theme.auroraAccentBrush(dark = true, alpha = 0.85f),
-                    shape = RoundedCornerShape(22.dp),
-                )
-                .padding(12.dp),
+                .fillMaxWidth()
+                .weight(1f),
+            contentAlignment = Alignment.Center,
         ) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.SpaceBetween,
-            ) {
+            if (!showPopup) {
+                // Full-screen incoming call mini-phone card with evenly sized Answer / Message / Decline
                 Surface(
-                    shape = CircleShape,
-                    color = com.rafyvitto.phoneplus.ui.theme.AuroraColors.Cookie,
-                    border = BorderStroke(
-                        0.9.dp,
-                        com.rafyvitto.phoneplus.ui.theme.auroraAccentBrush(dark = true, alpha = 0.72f),
-                    ),
+                    shape = RoundedCornerShape(20.dp),
+                    color = Color(0xFF19142B),
+                    border = BorderStroke(1.2.dp, AuroraColors.Orchid.copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .fillMaxWidth(0.90f)
+                        .fillMaxSize(),
                 ) {
-                    Text(
-                        text = "Aurora",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    repeat(2) { idx ->
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = com.rafyvitto.phoneplus.ui.theme.AuroraColors.Surface,
-                            border = BorderStroke(
-                                0.8.dp,
-                                com.rafyvitto.phoneplus.ui.theme.auroraAccentBrush(dark = true, alpha = 0.45f),
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(42.dp),
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        AuroraColors.Orchid.copy(alpha = 0.24f),
+                                        Color(0xFF141126),
+                                        Color(0xFF0E1B2B),
+                                    ),
+                                ),
+                            )
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.SpaceBetween,
+                            horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(22.dp)
-                                        .clip(if (idx == 0) M3ExpressivePolygons.Cookie9Sided else M3ExpressivePolygons.Clover4Leaf)
-                                        .background(com.rafyvitto.phoneplus.ui.theme.AuroraColors.Cookie),
+                                        .size(44.dp)
+                                        .clip(M3ExpressivePolygons.Cookie9Sided)
+                                        .background(
+                                            Brush.linearGradient(listOf(AuroraColors.Orchid, AuroraColors.Cyan)),
+                                        ),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(8.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                if (idx == 0) com.rafyvitto.phoneplus.ui.theme.AuroraColors.Orchid
-                                                else com.rafyvitto.phoneplus.ui.theme.AuroraColors.Cyan,
-                                            ),
+                                    Text("EV", color = Color(0xFF150E24), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                                }
+                                Column {
+                                    Text(
+                                        text = "Elena Vance",
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    Text(
+                                        text = "Incoming · HD Voice · Mobile",
+                                        color = Color.White.copy(alpha = 0.68f),
+                                        style = MaterialTheme.typography.labelSmall,
                                     )
                                 }
+                            }
+
+                            // Evenly sized Answer, Message, and Decline pill controls
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                StudioCallActionChip(
+                                    icon = Icons.Filled.Call,
+                                    label = "Answer",
+                                    color = CallColors.Answer.copy(alpha = 0.85f + 0.15f * pulse),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                StudioCallActionChip(
+                                    icon = Icons.AutoMirrored.Filled.Message,
+                                    label = "Message",
+                                    color = CallColors.Message,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                StudioCallActionChip(
+                                    icon = Icons.Filled.CallEnd,
+                                    label = "Decline",
+                                    color = CallColors.HangUp,
+                                    modifier = Modifier.weight(1f),
+                                )
                             }
                         }
                     }
                 }
-                Surface(
-                    shape = CircleShape,
-                    color = com.rafyvitto.phoneplus.ui.theme.AuroraColors.Surface,
-                    border = BorderStroke(
-                        0.9.dp,
-                        com.rafyvitto.phoneplus.ui.theme.auroraAccentBrush(dark = true, alpha = 0.65f),
-                    ),
+            } else {
+                // Compact floating Glass incoming-call pop-up hovering over a dimmed background app
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(30.dp),
+                        .fillMaxWidth(0.92f)
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color(0xFF131522))
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
+                        .padding(12.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    // Dimmed background app lines
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .fillMaxWidth()
+                            .padding(bottom = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
-                        Icon(
-                            Icons.Default.Search,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                            tint = com.rafyvitto.phoneplus.ui.theme.AuroraColors.Cyan,
+                        Box(
+                            Modifier
+                                .fillMaxWidth(0.55f)
+                                .height(8.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.10f)),
                         )
-                        Text("Search contacts", fontSize = 10.sp, color = Color(0xFFB8AECB), maxLines = 1)
+                        Box(
+                            Modifier
+                                .fillMaxWidth(0.82f)
+                                .height(8.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.07f)),
+                        )
+                        Box(
+                            Modifier
+                                .fillMaxWidth(0.68f)
+                                .height(8.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.07f)),
+                        )
+                    }
+
+                    // Floating Frosted Glass heads-up banner
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color(0xFF232944).copy(alpha = 0.90f),
+                        border = BorderStroke(1.2.dp, AuroraColors.Cyan.copy(alpha = 0.60f)),
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(AuroraColors.Cyan.copy(alpha = 0.25f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("EV", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Elena Vance", color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                Text("Incoming call · Pop-up", color = Color.White.copy(alpha = 0.68f), style = MaterialTheme.typography.labelSmall)
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(CallColors.HangUp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Filled.CallEnd, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(CallColors.Answer),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Filled.Call, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                            }
+                        }
                     }
                 }
             }
@@ -721,192 +1059,29 @@ private fun DesignSystemsRender(phase: Float) {
 }
 
 @Composable
-private fun IncomingCallRender(phase: Float) {
-    val cs = MaterialTheme.colorScheme
-    val pulse = pingPong(phase)
-
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun StudioCallActionChip(
+    icon: ImageVector,
+    label: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = CircleShape,
+        color = color,
+        modifier = modifier.height(36.dp),
     ) {
-        // Full-screen incoming call mock
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(22.dp))
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(0xFF1A1D24),
-                            cs.primary.copy(alpha = 0.35f),
-                            Color(0xFF0E0E10),
-                        ),
-                    ),
-                )
-                .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(22.dp))
-                .padding(horizontal = 8.dp, vertical = 10.dp),
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
         ) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        "Alex Rivera",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        "HD · Mobile",
-                        fontSize = 9.sp,
-                        color = Color.White.copy(alpha = 0.72f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Box(contentAlignment = Alignment.Center) {
-                    Box(
-                        modifier = Modifier
-                            .size((34 + 14 * pulse).dp)
-                            .clip(CircleShape)
-                            .background(CallColors.Answer.copy(alpha = (1f - pulse) * 0.45f)),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(Color.White),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.Default.Call, contentDescription = null, tint = CallColors.Answer, modifier = Modifier.size(18.dp))
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(CircleShape)
-                            .background(CallColors.HangUp)
-                            .padding(horizontal = 4.dp, vertical = 5.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            "Decline",
-                            fontSize = 8.5.sp,
-                            lineHeight = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(CircleShape)
-                            .background(CallColors.Message)
-                            .padding(horizontal = 4.dp, vertical = 5.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            "Message",
-                            fontSize = 8.5.sp,
-                            lineHeight = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-        }
-
-        // Compact heads-up glass pop-up mock
-        Column(
-            modifier = Modifier
-                .weight(1.1f)
-                .fillMaxHeight(),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = cs.surfaceContainerHigh.copy(alpha = 0.92f),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.4f)),
-                shadowElevation = 4.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .offset(y = ((-4f + 8f * pulse)).dp),
-            ) {
-                Column(
-                    modifier = Modifier.padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(M3ExpressivePolygons.Cookie12Sided)
-                                .background(cs.primaryContainer),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text("A", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = cs.onPrimaryContainer)
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Incoming call", fontSize = 9.sp, color = cs.onSurfaceVariant)
-                            Text("Alex Rivera", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = cs.onSurface, maxLines = 1)
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(CircleShape)
-                                .background(CallColors.HangUp)
-                                .padding(vertical = 5.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Icons.Default.CallEnd, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                        }
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(CircleShape)
-                                .background(CallColors.Answer)
-                                .padding(vertical = 5.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Icons.Default.Call, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
+            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(4.dp))
             Text(
-                text = "Pop-up in apps • Full screen on Home",
-                style = MaterialTheme.typography.labelSmall,
-                color = cs.onSurfaceVariant,
+                text = label,
+                color = Color.White,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -914,74 +1089,136 @@ private fun IncomingCallRender(phase: Float) {
     }
 }
 
+// ================================================================================================
+// Stage 3: Spam Screening & Shizuku Call Recording Studio Render
+// ================================================================================================
+
 @Composable
-private fun ProtectionRender(phase: Float) {
-    val cs = MaterialTheme.colorScheme
-    val wave = pingPong(phase)
+private fun ProtectionStudioRender(phase: Float) {
+    val pulse = pingPong(phase * 2f)
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 18.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.SpaceEvenly,
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // Spam screening intercepted card
         Surface(
             shape = RoundedCornerShape(18.dp),
-            color = cs.surfaceContainerHigh,
-            border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.5f)),
+            color = Color(0xFF1F1629),
+            border = BorderStroke(1.dp, Color(0xFFFF6B81).copy(alpha = 0.50f)),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(38.dp)
                         .clip(M3ExpressivePolygons.Clover4Leaf)
-                        .background(CallColors.Warning.copy(alpha = 0.9f)),
+                        .background(Color(0xFFFF6B81).copy(alpha = 0.22f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Default.Shield, contentDescription = null, tint = Color(0xFF231A00), modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.Shield, contentDescription = null, tint = Color(0xFFFF8FA0), modifier = Modifier.size(20.dp))
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Possible spoofed number", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = cs.onSurface)
-                    Text("Silenced automatically by screening rules", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                    Text(
+                        text = "Spoofed caller silenced",
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "+1 (800) 555-0199 · Blocked by prefix rule",
+                        color = Color.White.copy(alpha = 0.66f),
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xFFFF6B81).copy(alpha = 0.22f),
+                ) {
+                    Text(
+                        text = "BLOCKED",
+                        color = Color(0xFFFF9AA8),
+                        fontSize = 9.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
                 }
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        // Shizuku Call Recording live waveform + HD / Wi-Fi quality badges
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = Color(0xFF151C2F),
+            border = BorderStroke(1.dp, AuroraColors.Cyan.copy(alpha = 0.45f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
         ) {
-            Surface(
-                shape = CircleShape,
-                color = CallColors.HangUp.copy(alpha = 0.14f + 0.12f * wave),
-                border = BorderStroke(1.dp, CallColors.HangUp.copy(alpha = 0.5f)),
-                modifier = Modifier.weight(1f),
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Icon(Icons.Default.FiberManualRecord, contentDescription = null, tint = CallColors.HangUp, modifier = Modifier.size(12.dp))
-                    Text("REC 01:24", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = cs.onSurface)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.FiberManualRecord,
+                            contentDescription = null,
+                            tint = Color(0xFFFF5A5F).copy(alpha = 0.45f + 0.55f * pulse),
+                            modifier = Modifier.size(12.dp),
+                        )
+                        Text(
+                            text = "REC 01:42 · Shizuku",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        StudioMiniBadge(Icons.Filled.Hd, "HD", AuroraColors.Cyan)
+                        StudioMiniBadge(Icons.Filled.WifiCalling3, "Wi-Fi", AuroraColors.Orchid)
+                    }
                 }
-            }
-            Surface(
-                shape = CircleShape,
-                color = cs.primaryContainer,
-                modifier = Modifier.weight(1f),
-            ) {
-                Box(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                    contentAlignment = Alignment.Center,
+
+                // Live animated audio waveform bars
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(34.dp),
                 ) {
-                    Text("HD • Wi-Fi Call", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = cs.onPrimaryContainer)
+                    val bars = 24
+                    val step = size.width / bars
+                    val barW = step * 0.48f
+                    for (i in 0 until bars) {
+                        val wave = 0.25f + 0.75f * ((sin((i * 0.55f) + phase * 2f * PI.toFloat()) + 1f) * 0.5f)
+                        val bh = (size.height * wave).coerceAtLeast(4f)
+                        val barColor = lerp(AuroraColors.Orchid, AuroraColors.Cyan, i.toFloat() / (bars - 1))
+                        drawRoundRect(
+                            color = barColor.copy(alpha = 0.85f),
+                            topLeft = Offset(i * step + (step - barW) * 0.5f, (size.height - bh) * 0.5f),
+                            size = Size(barW, bh),
+                            cornerRadius = CornerRadius(barW * 0.5f, barW * 0.5f),
+                        )
+                    }
                 }
             }
         }
@@ -989,266 +1226,308 @@ private fun ProtectionRender(phase: Float) {
 }
 
 @Composable
-private fun FoldableSplitRender(phase: Float) {
-    val cs = MaterialTheme.colorScheme
-    val unfold = pingPong(phase)
-    val leftRotY = (1f - unfold) * 38f
-    val rightRotY = (1f - unfold) * -38f
-    val deg = (55 + unfold * 125).roundToInt()
+private fun StudioMiniBadge(icon: ImageVector, label: String, tint: Color) {
+    Surface(
+        shape = CircleShape,
+        color = tint.copy(alpha = 0.18f),
+        border = BorderStroke(1.dp, tint.copy(alpha = 0.42f)),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(12.dp))
+            Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+// ================================================================================================
+// Stage 4: Adaptive Foldables — Dual-Pane (180°), Tabletop (115°), & Flip Cover Screen (0°)
+// ================================================================================================
+
+@Composable
+private fun FoldableStudioRender(masterPhase: Float) {
+    val modes = listOf("Unfolded · 180°", "Tabletop · 115°", "Flip Cover · 0°")
+    val activeIdx = ((masterPhase * 3f).toInt()).coerceIn(0, 2)
+    val localT = (masterPhase * 3f) % 1f
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(14.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Surface(shape = CircleShape, color = cs.primaryContainer) {
-            Text(
-                text = "Hinge: $deg° • ${if (unfold > 0.65f) "Two-Pane View" else "Tabletop Call"}",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = cs.onPrimaryContainer,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            )
-        }
+        StudioModePills(
+            labels = modes,
+            activeIdx = activeIdx,
+            activeColors = listOf(AuroraColors.Cyan, AuroraColors.Orchid, Color(0xFF4ADE80)),
+        )
 
-        Row(
+        Canvas(
             modifier = Modifier
+                .fillMaxWidth()
                 .weight(1f)
-                .padding(top = 8.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(top = 10.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .width((84 + 26 * unfold).dp)
-                    .fillMaxHeight()
-                    .graphicsLayer {
-                        rotationY = leftRotY
-                        transformOrigin = TransformOrigin(1f, 0.5f)
-                        cameraDistance = 12f * density
+            val w = size.width
+            val h = size.height
+            val rimBrush = Brush.linearGradient(listOf(AuroraColors.Orchid, AuroraColors.Cyan))
+
+            when (activeIdx) {
+                0 -> {
+                    // Unfolded 180° Dual-Pane Contacts + Detail split across center hinge crease
+                    val devH = h * 0.90f
+                    val devW = (devH * 1.62f).coerceAtMost(w * 0.90f)
+                    val rect = Rect((w - devW) * 0.5f, (h - devH) * 0.5f, (w + devW) * 0.5f, (h + devH) * 0.5f)
+                    val cr = devH * 0.10f
+                    drawStudioBezel(rect, cr, AuroraColors.Cyan)
+                    val path = Path().apply { addRoundRect(RoundRect(rect, CornerRadius(cr, cr))) }
+                    clipPath(path) {
+                        drawRect(Color(0xFF151228), topLeft = rect.topLeft, size = rect.size)
+                        val midX = rect.center.x
+                        // Left pane: contact list
+                        val pad = rect.width * 0.045f
+                        val rowH = rect.height * 0.16f
+                        for (i in 0 until 4) {
+                            val ry = rect.top + pad + i * (rowH + rect.height * 0.045f)
+                            val selectedRow = i == ((localT * 4f).toInt().coerceIn(0, 3))
+                            drawMiniGlassSurface(
+                                Rect(rect.left + pad, ry, midX - pad * 0.6f, ry + rowH),
+                                fill = if (selectedRow) AuroraColors.Orchid.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.07f),
+                                rimBrush = if (selectedRow) rimBrush else null,
+                                cornerRadius = rowH * 0.4f,
+                            )
+                            drawCircle(
+                                color = if (selectedRow) AuroraColors.Cyan else Color.White.copy(alpha = 0.35f),
+                                radius = rowH * 0.26f,
+                                center = Offset(rect.left + pad + rowH * 0.45f, ry + rowH * 0.5f),
+                            )
+                        }
+                        // Center hinge crease highlight
+                        drawLine(
+                            color = Color.White.copy(alpha = 0.16f),
+                            start = Offset(midX, rect.top + 8f),
+                            end = Offset(midX, rect.bottom - 8f),
+                            strokeWidth = 2f,
+                        )
+                        // Right pane: Contact detail card
+                        val detailRect = Rect(midX + pad * 0.6f, rect.top + pad, rect.right - pad, rect.bottom - pad)
+                        drawMiniGlassSurface(detailRect, Color(0xFF211A3A), rimBrush, cr * 0.7f)
+                        drawCircle(
+                            brush = Brush.linearGradient(listOf(AuroraColors.Orchid, AuroraColors.Cyan)),
+                            radius = detailRect.height * 0.18f,
+                            center = Offset(detailRect.center.x, detailRect.top + detailRect.height * 0.30f),
+                        )
+                        drawRoundRect(
+                            color = Color.White.copy(alpha = 0.85f),
+                            topLeft = Offset(detailRect.center.x - detailRect.width * 0.28f, detailRect.top + detailRect.height * 0.56f),
+                            size = Size(detailRect.width * 0.56f, 8f),
+                            cornerRadius = CornerRadius(4f, 4f),
+                        )
+                        // Call / Message action circles
+                        drawCircle(CallColors.Answer, radius = detailRect.height * 0.09f, center = Offset(detailRect.center.x - detailRect.width * 0.16f, detailRect.bottom - detailRect.height * 0.18f))
+                        drawCircle(AuroraColors.Cyan, radius = detailRect.height * 0.09f, center = Offset(detailRect.center.x + detailRect.width * 0.16f, detailRect.bottom - detailRect.height * 0.18f))
                     }
-                    .clip(RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp, topEnd = 4.dp, bottomEnd = 4.dp))
-                    .background(cs.surfaceContainerHigh)
-                    .border(
-                        1.dp,
-                        cs.outlineVariant,
-                        RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp, topEnd = 4.dp, bottomEnd = 4.dp),
-                    )
-                    .padding(10.dp),
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxSize()) {
-                    repeat(3) { i ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(18.dp)
-                                    .clip(M3ExpressivePolygons.Cookie9Sided)
-                                    .background(if (i == 0) cs.primary else cs.secondaryContainer),
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(10.dp)
-                                    .clip(CircleShape)
-                                    .background(if (i == 0) cs.primaryContainer else cs.surfaceContainerHighest),
-                            )
+                }
+                1 -> {
+                    // Tabletop 115° call layout (top half caller info, horizontal hinge, bottom half controls)
+                    val devH = h * 0.90f
+                    val devW = (devH * 1.15f).coerceAtMost(w * 0.72f)
+                    val rect = Rect((w - devW) * 0.5f, (h - devH) * 0.5f, (w + devW) * 0.5f, (h + devH) * 0.5f)
+                    val cr = devH * 0.11f
+                    drawStudioBezel(rect, cr, AuroraColors.Orchid)
+                    val path = Path().apply { addRoundRect(RoundRect(rect, CornerRadius(cr, cr))) }
+                    clipPath(path) {
+                        drawRect(Color(0xFF151228), topLeft = rect.topLeft, size = rect.size)
+                        val midY = rect.center.y
+                        // Top half: Caller avatar & duration
+                        drawCircle(
+                            brush = Brush.linearGradient(listOf(AuroraColors.Orchid, AuroraColors.Cyan)),
+                            radius = rect.height * 0.14f,
+                            center = Offset(rect.center.x, rect.top + rect.height * 0.24f),
+                        )
+                        // Horizontal hinge crease
+                        drawLine(
+                            color = AuroraColors.Orchid.copy(alpha = 0.55f),
+                            start = Offset(rect.left + 8f, midY),
+                            end = Offset(rect.right - 8f, midY),
+                            strokeWidth = 2.5f,
+                        )
+                        // Bottom half: Mute / Keypad / Speaker / End Call
+                        val btnY = midY + rect.height * 0.24f
+                        val btnColors = listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.18f), AuroraColors.Cyan.copy(alpha = 0.35f), CallColors.HangUp)
+                        val step = rect.width / 5f
+                        btnColors.forEachIndexed { idx, col ->
+                            drawCircle(col, radius = rect.height * 0.085f, center = Offset(rect.left + step * (idx + 1), btnY))
                         }
                     }
                 }
-            }
-
-            Box(
-                modifier = Modifier
-                    .width(4.dp)
-                    .fillMaxHeight(0.84f)
-                    .clip(CircleShape)
-                    .background(cs.outlineVariant.copy(alpha = 0.65f)),
-            )
-
-            Box(
-                modifier = Modifier
-                    .width((84 + 26 * unfold).dp)
-                    .fillMaxHeight()
-                    .graphicsLayer {
-                        rotationY = rightRotY
-                        transformOrigin = TransformOrigin(0f, 0.5f)
-                        cameraDistance = 12f * density
+                else -> {
+                    // Folded 0° Flip Cover Screen (Flex Window) with Answer left, Reply center, Decline right
+                    val devH = h * 0.88f
+                    val devW = (devH * 1.06f).coerceAtMost(w * 0.65f)
+                    val rect = Rect((w - devW) * 0.5f, (h - devH) * 0.5f, (w + devW) * 0.5f, (h + devH) * 0.5f)
+                    val cr = devH * 0.18f
+                    drawStudioBezel(rect, cr, Color(0xFF4ADE80))
+                    val path = Path().apply { addRoundRect(RoundRect(rect, CornerRadius(cr, cr))) }
+                    clipPath(path) {
+                        drawRect(
+                            brush = Brush.linearGradient(
+                                listOf(Color(0xFF23173C), Color(0xFF101322), Color(0xFF0E2334)),
+                                start = rect.topLeft,
+                                end = rect.bottomRight,
+                            ),
+                            topLeft = rect.topLeft,
+                            size = rect.size,
+                        )
+                        // Cover caller badge
+                        drawCircle(
+                            brush = Brush.linearGradient(listOf(AuroraColors.Orchid, AuroraColors.Cyan)),
+                            radius = rect.height * 0.16f,
+                            center = Offset(rect.center.x, rect.top + rect.height * 0.31f),
+                        )
+                        drawRoundRect(
+                            color = Color.White.copy(alpha = 0.88f),
+                            topLeft = Offset(rect.center.x - rect.width * 0.24f, rect.top + rect.height * 0.52f),
+                            size = Size(rect.width * 0.48f, 7f),
+                            cornerRadius = CornerRadius(3.5f, 3.5f),
+                        )
+                        // Answer (left), Reply (center), Decline (right)
+                        val rowY = rect.bottom - rect.height * 0.20f
+                        val pulseScale = 1f + 0.08f * pingPong(localT * 2f)
+                        drawCircle(CallColors.Answer, radius = rect.height * 0.105f * pulseScale, center = Offset(rect.left + rect.width * 0.24f, rowY))
+                        drawCircle(Color.White.copy(alpha = 0.22f), radius = rect.height * 0.08f, center = Offset(rect.center.x, rowY))
+                        drawCircle(CallColors.HangUp, radius = rect.height * 0.105f, center = Offset(rect.right - rect.width * 0.24f, rowY))
                     }
-                    .clip(RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 18.dp, bottomEnd = 18.dp))
-                    .background(cs.surfaceContainerHigh)
-                    .border(
-                        1.dp,
-                        cs.outlineVariant,
-                        RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 18.dp, bottomEnd = 18.dp),
-                    )
-                    .padding(10.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(M3ExpressivePolygons.Sunny)
-                            .background(cs.primary),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.Default.Call, contentDescription = null, tint = cs.onPrimary, modifier = Modifier.size(18.dp))
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.75f)
-                            .height(10.dp)
-                            .clip(CircleShape)
-                            .background(cs.secondaryContainer),
-                    )
                 }
             }
         }
     }
 }
 
+// ================================================================================================
+// Stage 5: Material 3 Expressive 1.5.0 Controls & Spring Physics Studio Render
+// ================================================================================================
+
 @Composable
-private fun M3ExpressiveControlsRender(phase: Float) {
-    val cs = MaterialTheme.colorScheme
-    val wave = pingPong(phase)
-    val switchOn = phase > 0.5f
-    val selectedSeg = (phase * 3f).toInt().coerceIn(0, 2)
+private fun ExpressiveControlsStudioRender(phase: Float) {
+    val activeSeg = ((phase * 3f).toInt()).coerceIn(0, 2)
+    val switchOn = phase >= 0.45f
+    val springProgress = pingPong(phase)
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
+        // Row 1: Morphing RoundedPolygon avatar badges
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(
-                    M3ExpressivePolygons.Cookie9Sided to cs.primary,
-                    M3ExpressivePolygons.Clover4Leaf to cs.secondary,
-                    M3ExpressivePolygons.Sunny to cs.tertiary,
-                ).forEachIndexed { idx, (shape, color) ->
-                    val s = 0.92f + 0.14f * pingPong((phase + idx * 0.25f) % 1f)
-                    Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .graphicsLayer {
-                                scaleX = s
-                                scaleY = s
-                            }
-                            .clip(shape)
-                            .background(color),
-                    )
-                }
-            }
-
-            val thumbOffset by animateDpAsState(
-                targetValue = if (switchOn) 24.dp else 4.dp,
-                animationSpec = M3ExpressiveMotion.fastSpatial(),
-                label = "ShowcaseSwitchThumb",
-            )
-            val trackColor by animateColorAsState(
-                targetValue = if (switchOn) cs.primary else cs.surfaceContainerHighest,
-                animationSpec = M3ExpressiveMotion.fastEffects(),
-                label = "ShowcaseSwitchTrack",
-            )
-            Box(
-                modifier = Modifier
-                    .width(52.dp)
-                    .height(30.dp)
-                    .clip(CircleShape)
-                    .background(trackColor),
-                contentAlignment = Alignment.CenterStart,
-            ) {
+            listOf(
+                M3ExpressivePolygons.Cookie9Sided to AuroraColors.Orchid,
+                M3ExpressivePolygons.Sunny to AuroraColors.Cyan,
+                M3ExpressivePolygons.Clover4Leaf to Color(0xFF4ADE80),
+                M3ExpressivePolygons.SoftBurst to Color(0xFFFBBF24),
+            ).forEachIndexed { idx, (shape, color) ->
+                val active = idx == ((phase * 4f).toInt().coerceIn(0, 3))
                 Box(
                     modifier = Modifier
-                        .offset { IntOffset(thumbOffset.roundToPx(), 0) }
-                        .size(if (switchOn) 22.dp else 16.dp)
-                        .clip(CircleShape)
-                        .background(if (switchOn) cs.onPrimary else cs.outline),
+                        .size(if (active) 48.dp else 40.dp)
+                        .clip(shape)
+                        .background(color.copy(alpha = if (active) 0.90f else 0.28f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (switchOn) {
-                        Icon(Icons.Default.Check, contentDescription = null, tint = cs.primary, modifier = Modifier.size(14.dp))
-                    }
+                    Icon(
+                        imageVector = Icons.Filled.AutoAwesome,
+                        contentDescription = null,
+                        tint = if (active) Color(0xFF100E1B) else color,
+                        modifier = Modifier.size(if (active) 22.dp else 18.dp),
+                    )
                 }
             }
         }
 
-        val sliderFrac = 0.22f + 0.62f * wave
+        // Row 2: Living connected segmented pill track + animated expressive switch
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.09f))
+                    .padding(3.dp),
+            ) {
+                listOf("Spatial", "Effects", "Spring").forEachIndexed { idx, label ->
+                    val on = idx == activeSeg
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(CircleShape)
+                            .background(if (on) AuroraColors.Orchid else Color.Transparent)
+                            .padding(vertical = 7.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = label,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (on) Color(0xFF160E27) else Color.White.copy(alpha = 0.65f),
+                        )
+                    }
+                }
+            }
+
+            // Animated M3 Expressive switch pill
+            Box(
+                modifier = Modifier
+                    .size(width = 50.dp, height = 28.dp)
+                    .clip(CircleShape)
+                    .background(if (switchOn) AuroraColors.Cyan else Color.White.copy(alpha = 0.16f))
+                    .padding(3.dp),
+                contentAlignment = if (switchOn) Alignment.CenterEnd else Alignment.CenterStart,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(if (switchOn) 22.dp else 16.dp)
+                        .clip(CircleShape)
+                        .background(if (switchOn) Color(0xFF0A1D29) else Color.White.copy(alpha = 0.75f)),
+                )
+            }
+        }
+
+        // Row 3: Live spring physics response curve
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(34.dp),
         ) {
-            val trackH = 14.dp.toPx()
-            val trackY = (size.height - trackH) / 2f
-            val handleW = 4.dp.toPx()
-            val handleH = 30.dp.toPx()
-            val gap = 5.dp.toPx()
-            val handleX = size.width * sliderFrac
-            val cr = CornerRadius(trackH / 2f, trackH / 2f)
-
-            val activeEnd = (handleX - handleW / 2f - gap).coerceAtLeast(0f)
-            if (activeEnd > 2f) {
-                drawRoundRect(cs.primary, Offset(0f, trackY), Size(activeEnd, trackH), cr)
+            val path = Path()
+            val samples = 48
+            for (i in 0..samples) {
+                val t = i.toFloat() / samples
+                val damped = 1f - kotlin.math.exp(-4.2f * t) * cos(11f * t)
+                val x = t * size.width
+                val y = size.height * (0.86f - damped * 0.62f)
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
-            val inStart = (handleX + handleW / 2f + gap).coerceAtMost(size.width)
-            if (size.width - inStart > 2f) {
-                drawRoundRect(cs.secondaryContainer, Offset(inStart, trackY), Size(size.width - inStart, trackH), cr)
-            }
-            drawRoundRect(
-                color = cs.primary,
-                topLeft = Offset(handleX - handleW / 2f, (size.height - handleH) / 2f),
-                size = Size(handleW, handleH),
-                cornerRadius = CornerRadius(handleW / 2f, handleW / 2f),
+            drawPath(
+                path = path,
+                brush = Brush.horizontalGradient(listOf(AuroraColors.Orchid, AuroraColors.Cyan)),
+                style = Stroke(width = 3f, cap = StrokeCap.Round),
             )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            listOf("Spatial", "Spring", "Effects").forEachIndexed { idx, label ->
-                val sel = idx == selectedSeg
-                val weight by animateFloatAsState(
-                    targetValue = if (sel) 1.24f else 1f,
-                    animationSpec = M3ExpressiveMotion.fastSpatial(),
-                    label = "ShowcaseSegW_$idx",
-                )
-                val segShape = RoundedCornerShape(
-                    topStart = if (idx == 0 || sel) 20.dp else 8.dp,
-                    bottomStart = if (idx == 0 || sel) 20.dp else 8.dp,
-                    topEnd = if (idx == 2 || sel) 20.dp else 8.dp,
-                    bottomEnd = if (idx == 2 || sel) 20.dp else 8.dp,
-                )
-                Surface(
-                    shape = segShape,
-                    color = if (sel) cs.primary else cs.surfaceContainerHigh,
-                    contentColor = if (sel) cs.onPrimary else cs.onSurfaceVariant,
-                    modifier = Modifier
-                        .weight(weight)
-                        .heightIn(min = 34.dp),
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
-                    ) {
-                        Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
+            val dotX = springProgress * size.width
+            val dotDamped = 1f - kotlin.math.exp(-4.2f * springProgress) * cos(11f * springProgress)
+            val dotY = size.height * (0.86f - dotDamped * 0.62f)
+            drawCircle(Color.White, radius = 5.5f, center = Offset(dotX, dotY))
         }
     }
 }
