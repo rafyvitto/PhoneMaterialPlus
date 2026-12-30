@@ -68,4 +68,92 @@ class GitHubUpdateTest {
         assertEquals("2026-12-22", GitHubUpdateMath.formatDate("2026-12-22T21:20:00Z"))
         assertNull(GitHubUpdateMath.formatSize(0))
     }
+
+    @Test
+    fun autoCheckThrottle_respectsIntervalAndClockSkew() {
+        val interval = GitHubUpdateMath.AUTO_CHECK_INTERVAL_MS
+        assertTrue(GitHubUpdateMath.shouldAutoCheck(lastCheckedAtMs = 0L, nowMs = 1_000L))
+        assertFalse(GitHubUpdateMath.shouldAutoCheck(lastCheckedAtMs = 10_000L, nowMs = 10_000L + interval - 1L))
+        assertTrue(GitHubUpdateMath.shouldAutoCheck(lastCheckedAtMs = 10_000L, nowMs = 10_000L + interval))
+        assertTrue(GitHubUpdateMath.shouldAutoCheck(lastCheckedAtMs = 50_000L, nowMs = 10_000L))
+    }
+
+    @Test
+    fun updateDialogVisibility_respectsSkippedAndSessionDismissedVersions() {
+        assertTrue(
+            GitHubUpdateMath.shouldShowUpdateDialog(
+                availableTag = "v0.1.14-alpha",
+                skippedTag = null,
+                sessionDismissedTag = null,
+            ),
+        )
+        assertFalse(
+            GitHubUpdateMath.shouldShowUpdateDialog(
+                availableTag = "v0.1.14-alpha",
+                skippedTag = "0.1.14-alpha",
+                sessionDismissedTag = null,
+            ),
+        )
+        assertFalse(
+            GitHubUpdateMath.shouldShowUpdateDialog(
+                availableTag = "v0.1.14-alpha",
+                skippedTag = null,
+                sessionDismissedTag = "V0.1.14-ALPHA",
+            ),
+        )
+        // A newer release overrides a previously skipped older tag
+        assertTrue(
+            GitHubUpdateMath.shouldShowUpdateDialog(
+                availableTag = "v0.1.15-alpha",
+                skippedTag = "v0.1.14-alpha",
+                sessionDismissedTag = "v0.1.14-alpha",
+            ),
+        )
+        assertFalse(
+            GitHubUpdateMath.shouldShowUpdateDialog(
+                availableTag = "   ",
+                skippedTag = null,
+                sessionDismissedTag = null,
+            ),
+        )
+    }
+
+    @Test
+    fun sanitizeApkFileName_sanitizeHttpsUrl_andDownloadFraction_handleEdgeCases() {
+        assertEquals(
+            "PhoneMaterialPlus-v0.1.14-alpha.apk",
+            GitHubUpdateMath.sanitizeApkFileName(
+                assetName = "../dir/PhoneMaterialPlus-v0.1.14-alpha.apk",
+                tagName = "v0.1.14-alpha",
+            ),
+        )
+        assertEquals(
+            "PhoneMaterialPlus-v0.1.14-alpha.apk",
+            GitHubUpdateMath.sanitizeApkFileName(
+                assetName = null,
+                tagName = "v0.1.14-alpha",
+            ),
+        )
+        assertEquals(
+            "custom_build.apk",
+            GitHubUpdateMath.sanitizeApkFileName(
+                assetName = "custom build",
+                tagName = "v0.1.14-alpha",
+            ),
+        )
+
+        assertEquals(
+            "https://github.com/rafyvitto/PhoneMaterialPlus/releases/download/v0.1.14/app.apk",
+            GitHubUpdateMath.sanitizeHttpsUrl("  https://github.com/rafyvitto/PhoneMaterialPlus/releases/download/v0.1.14/app.apk  "),
+        )
+        assertNull(GitHubUpdateMath.sanitizeHttpsUrl("http://insecure.example/app.apk"))
+        assertNull(GitHubUpdateMath.sanitizeHttpsUrl("https://"))
+        assertNull(GitHubUpdateMath.sanitizeHttpsUrl(null))
+
+        assertNull(GitHubUpdateMath.downloadFraction(downloadedBytes = 100L, totalBytes = 0L))
+        assertNull(GitHubUpdateMath.downloadFraction(downloadedBytes = 100L, totalBytes = -1L))
+        assertEquals(0.5f, GitHubUpdateMath.downloadFraction(downloadedBytes = 500L, totalBytes = 1000L)!!, 0.0001f)
+        assertEquals(1.0f, GitHubUpdateMath.downloadFraction(downloadedBytes = 1500L, totalBytes = 1000L)!!, 0.0001f)
+        assertEquals(0.0f, GitHubUpdateMath.downloadFraction(downloadedBytes = -50L, totalBytes = 1000L)!!, 0.0001f)
+    }
 }

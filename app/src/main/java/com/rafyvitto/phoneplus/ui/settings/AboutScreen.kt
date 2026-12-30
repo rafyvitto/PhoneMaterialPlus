@@ -1,10 +1,7 @@
 package com.rafyvitto.phoneplus.ui.settings
 
 import android.content.Context
-import android.content.Intent
 import android.graphics.BitmapFactory
-import android.net.Uri
-import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
@@ -36,7 +33,6 @@ import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SystemUpdate
@@ -52,9 +48,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -80,11 +76,11 @@ import com.rafyvitto.phoneplus.ui.theme.M3ExpressivePolygons
 import com.rafyvitto.phoneplus.ui.theme.glassBorder
 import com.rafyvitto.phoneplus.ui.theme.glassSheen
 import com.rafyvitto.phoneplus.update.GitHubRelease
-import com.rafyvitto.phoneplus.update.GitHubUpdateChecker
+import com.rafyvitto.phoneplus.update.GitHubUpdateManager
 import com.rafyvitto.phoneplus.update.GitHubUpdateMath
+import com.rafyvitto.phoneplus.update.InAppInstallStage
 import com.rafyvitto.phoneplus.update.UpdateStatus
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
@@ -102,15 +98,20 @@ fun AboutScreen(
     onOpenWelcome: () -> Unit,
 ) {
     val context = LocalContext.current
-    val versionName = remember { installedVersion(context) }
-    val scope = rememberCoroutineScope()
-    var status by remember { mutableStateOf(GitHubUpdateChecker.peekCached(versionName) ?: UpdateStatus.Idle) }
+    val versionName = remember { installedAppVersion(context) }
+    val updateUiState by GitHubUpdateManager.state.collectAsStateWithLifecycle()
+    val status = updateUiState.status
+    val installStage = updateUiState.installStage
 
     fun check(force: Boolean) {
-        status = UpdateStatus.Checking
-        scope.launch { status = GitHubUpdateChecker.check(versionName, forceRefresh = force) }
+        if (status is UpdateStatus.Checking) return
+        GitHubUpdateManager.checkNow(
+            context = context,
+            installedVersion = versionName,
+            forceRefresh = force,
+        )
     }
-    // Like MotoFoldCher: check once when About opens (cached for the rest of the session).
+    // Check once when About opens (reuses cached result for the rest of the session).
     LaunchedEffect(versionName) { if (status is UpdateStatus.Idle) check(force = false) }
 
     PageScaffold(title = "About", onBack = onBack) { padding ->
@@ -123,7 +124,15 @@ fun AboutScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             DeveloperCard(versionName)
-            UpdateCard(versionName, status, onCheck = ::check)
+            UpdateCard(
+                versionName = versionName,
+                status = status,
+                installStage = installStage,
+                onCheck = ::check,
+                onStartUpdate = { release -> GitHubUpdateManager.startUpdate(context, release) },
+                onCancelDownload = { GitHubUpdateManager.cancelDownload() },
+                onRequestInstallPermission = { openUnknownAppsPermission(context) },
+            )
             SupportCard()
             WelcomeGuideEntryCard(onClick = onOpenWelcome)
             CreditsEntryCard(onClick = onOpenCredits)
@@ -361,7 +370,15 @@ private fun DeveloperAvatar(onClick: () -> Unit) {
 // ---- Updates -----------------------------------------------------------------------------------
 
 @Composable
-private fun UpdateCard(versionName: String, status: UpdateStatus, onCheck: (force: Boolean) -> Unit) {
+private fun UpdateCard(
+    versionName: String,
+    status: UpdateStatus,
+    installStage: InAppInstallStage,
+    onCheck: (force: Boolean) -> Unit,
+    onStartUpdate: (GitHubRelease) -> Unit,
+    onCancelDownload: () -> Unit,
+    onRequestInstallPermission: () -> Unit,
+) {
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
     val available = status is UpdateStatus.UpdateAvailable
@@ -404,19 +421,44 @@ private fun UpdateCard(versionName: String, status: UpdateStatus, onCheck: (forc
 
             if (status is UpdateStatus.UpdateAvailable) ReleaseNotes(status.release)
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                when (status) {
-                    is UpdateStatus.UpdateAvailable -> {
-                        ExpressiveButton(onClick = { openUrl(context, GitHubUpdateMath.downloadUrl(status.release)) }, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(if (status.release.apkUrl != null) "Download APK" else "Open release", maxLines = 1)
-                        }
-                        ExpressiveButton(onClick = { openUrl(context, status.release.htmlUrl) }, variant = ExpressiveButtonVariant.TONAL) {
-                            Text("Release page", maxLines = 1)
+            when (status) {
+                is UpdateStatus.UpdateAvailable -> {
+                    InAppUpdateActionBlock(
+                        release = status.release,
+                        installStage = installStage,
+                        onStartUpdate = { onStartUpdate(status.release) },
+                        onCancelDownload = onCancelDownload,
+                        onRequestInstallPermission = onRequestInstallPermission,
+                        onOpenUrl = { url -> openUrl(context, url) },
+                    )
+                    val isBusy = installStage is InAppInstallStage.Downloading ||
+                        installStage is InAppInstallStage.Installing
+                    if (!isBusy) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            ExpressiveButton(
+                                onClick = { openUrl(context, status.release.htmlUrl) },
+                                variant = ExpressiveButtonVariant.OUTLINED,
+                                size = ExpressiveButtonSize.S,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text("Release page", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Spacer(Modifier.width(4.dp))
+                                Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(14.dp))
+                            }
+                            ExpressiveButton(
+                                onClick = { onCheck(true) },
+                                variant = ExpressiveButtonVariant.TONAL,
+                                size = ExpressiveButtonSize.S,
+                            ) {
+                                Icon(Icons.Filled.Refresh, contentDescription = "Recheck", modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Recheck", maxLines = 1)
+                            }
                         }
                     }
-                    is UpdateStatus.UpToDate -> {
+                }
+                is UpdateStatus.UpToDate -> {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         ExpressiveButton(onClick = { onCheck(true) }, variant = ExpressiveButtonVariant.TONAL, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
@@ -426,7 +468,9 @@ private fun UpdateCard(versionName: String, status: UpdateStatus, onCheck: (forc
                             Text("Release notes", maxLines = 1)
                         }
                     }
-                    is UpdateStatus.Error -> {
+                }
+                is UpdateStatus.Error -> {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         ExpressiveButton(onClick = { onCheck(true) }, variant = ExpressiveButtonVariant.TONAL, modifier = Modifier.weight(1f)) {
                             Text("Try again", maxLines = 1)
                         }
@@ -434,18 +478,13 @@ private fun UpdateCard(versionName: String, status: UpdateStatus, onCheck: (forc
                             Text("Open Releases", maxLines = 1)
                         }
                     }
-                    UpdateStatus.Checking -> Unit
-                    UpdateStatus.Idle -> ExpressiveButton(onClick = { onCheck(true) }, modifier = Modifier.weight(1f)) {
+                }
+                UpdateStatus.Checking -> Unit
+                UpdateStatus.Idle -> {
+                    ExpressiveButton(onClick = { onCheck(true) }, modifier = Modifier.fillMaxWidth()) {
                         Text("Check for updates", maxLines = 1)
                     }
                 }
-            }
-            if (status is UpdateStatus.UpdateAvailable && status.release.apkUrl != null) {
-                Text(
-                    "The APK downloads in your browser. Open it to install the update over this version.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = cs.onSurfaceVariant,
-                )
             }
         }
     }
@@ -619,11 +658,4 @@ private fun AboutCard(
     )
 }
 
-private fun installedVersion(context: Context): String =
-    runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1.0"
-
-private fun openUrl(context: Context, url: String) {
-    runCatching {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }.onFailure { Toast.makeText(context, "Unable to open link", Toast.LENGTH_SHORT).show() }
-}
+private fun openUrl(context: Context, url: String) = openExternalUpdateUrl(context, url)

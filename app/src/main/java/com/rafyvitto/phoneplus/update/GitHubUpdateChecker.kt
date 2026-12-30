@@ -1,13 +1,27 @@
 package com.rafyvitto.phoneplus.update
 
+import android.content.Context
+import androidx.compose.runtime.Immutable
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 
 /** A published GitHub release of PhoneMaterial+. */
+@Immutable
 data class GitHubRelease(
     val tagName: String,
     val name: String,
@@ -18,11 +32,13 @@ data class GitHubRelease(
     val isDraft: Boolean,
     val apkUrl: String?,
     val apkSize: Long?,
+    val apkAssetName: String? = null,
 )
 
 /** A downloadable file attached to a release. */
 data class ReleaseAsset(val name: String, val downloadUrl: String, val size: Long)
 
+@Immutable
 sealed interface UpdateStatus {
     data object Idle : UpdateStatus
     data object Checking : UpdateStatus
@@ -31,10 +47,47 @@ sealed interface UpdateStatus {
     data class Error(val message: String) : UpdateStatus
 }
 
+sealed interface InstallLaunchResult {
+    data object Started : InstallLaunchResult
+    data object NeedsPermission : InstallLaunchResult
+    data class Error(val message: String) : InstallLaunchResult
+}
+
+@Immutable
+sealed interface InAppInstallStage {
+    data object Idle : InAppInstallStage
+    data class Downloading(
+        val releaseTag: String,
+        val downloadedBytes: Long,
+        val totalBytes: Long,
+    ) : InAppInstallStage
+
+    data class NeedsInstallPermission(
+        val release: GitHubRelease,
+        val apkFilePath: String,
+    ) : InAppInstallStage
+
+    data class Installing(
+        val releaseTag: String,
+    ) : InAppInstallStage
+
+    data class Failed(
+        val releaseTag: String,
+        val message: String,
+    ) : InAppInstallStage
+}
+
+@Immutable
+data class GitHubUpdateUiState(
+    val status: UpdateStatus = UpdateStatus.Idle,
+    val installStage: InAppInstallStage = InAppInstallStage.Idle,
+    val dialogRelease: GitHubRelease? = null,
+)
+
 /**
- * Pure update logic (ported from MotoFoldCher's `GitHubReleaseUpdateMath`), JVM unit-testable.
+ * Pure update logic (ported from LauncherMaterialPlus's `GitHubReleaseUpdateMath`), JVM unit-testable.
  *
- * Differences from MotoFoldCher: PhoneMaterial+ only ships pre-releases while it's in alpha, so it
+ * Differences from LauncherMaterialPlus: PhoneMaterial+ ships pre-releases while it's in alpha, so it
  * reads the release list (which includes pre-releases) instead of `/releases/latest`, and
  * pre-release tags compare SemVer-style (`alpha.10` > `alpha.2`).
  */
@@ -46,6 +99,9 @@ object GitHubUpdateMath {
     const val ISSUES_URL = "$REPO_URL/issues"
     const val RELEASES_API_URL = "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases?per_page=15"
     const val DEVELOPER_AVATAR_URL = "https://avatars.githubusercontent.com/$REPO_OWNER"
+    const val AUTO_CHECK_INTERVAL_MS = 12L * 60L * 60L * 1000L
+
+    private val UNSAFE_FILE_CHARS = Regex("[^A-Za-z0-9._-]+")
 
     private data class ParsedVersion(val core: List<Int>, val pre: List<String>?)
 
@@ -93,6 +149,56 @@ object GitHubUpdateMath {
     fun isUpdateAvailable(installed: String, remoteTag: String): Boolean =
         remoteTag.isNotBlank() && compareVersions(installed, remoteTag) < 0
 
+    fun normalizeTag(tag: String?): String =
+        tag?.trim()?.removePrefix("v")?.removePrefix("V")?.trim()?.lowercase(Locale.US).orEmpty()
+
+    fun shouldAutoCheck(
+        lastCheckedAtMs: Long,
+        nowMs: Long,
+        intervalMs: Long = AUTO_CHECK_INTERVAL_MS,
+    ): Boolean {
+        if (lastCheckedAtMs <= 0L) return true
+        if (nowMs < lastCheckedAtMs) return true
+        return (nowMs - lastCheckedAtMs) >= intervalMs
+    }
+
+    fun shouldShowUpdateDialog(
+        availableTag: String,
+        skippedTag: String?,
+        sessionDismissedTag: String?,
+    ): Boolean {
+        val normalized = normalizeTag(availableTag)
+        if (normalized.isEmpty()) return false
+        if (normalized == normalizeTag(skippedTag)) return false
+        if (normalized == normalizeTag(sessionDismissedTag)) return false
+        return true
+    }
+
+    fun sanitizeHttpsUrl(raw: String?): String? {
+        val trimmed = raw?.trim().orEmpty()
+        return trimmed.takeIf { it.startsWith("https://", ignoreCase = true) && it.length > "https://".length }
+    }
+
+    fun sanitizeApkFileName(assetName: String?, tagName: String): String {
+        val leaf = assetName
+            ?.substringAfterLast('/')
+            ?.substringAfterLast('\\')
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: "PhoneMaterialPlus-${tagName.trim().ifEmpty { "update" }}.apk"
+        val cleaned = leaf
+            .replace("..", "_")
+            .replace(UNSAFE_FILE_CHARS, "_")
+            .trim('_')
+            .ifEmpty { "PhoneMaterialPlus-update.apk" }
+        return if (cleaned.endsWith(".apk", ignoreCase = true)) cleaned else "$cleaned.apk"
+    }
+
+    fun downloadFraction(downloadedBytes: Long, totalBytes: Long): Float? {
+        if (totalBytes <= 0L) return null
+        return (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+    }
+
     /** Prefers the app's own APK (named PhoneMaterialPlus...), else the first .apk. */
     fun pickApk(assets: List<ReleaseAsset>): ReleaseAsset? {
         val apks = assets.filter { it.name.endsWith(".apk", ignoreCase = true) && it.downloadUrl.startsWith("https://") }
@@ -127,7 +233,7 @@ object GitHubUpdateMath {
         .trim()
 
     fun formatSize(bytes: Long?): String? = bytes?.takeIf { it > 0 }?.let {
-        if (it >= 1_000_000) String.format(java.util.Locale.US, "%.1f MB", it / 1_000_000.0) else "${it / 1000} KB"
+        if (it >= 1_000_000) String.format(Locale.US, "%.1f MB", it / 1_000_000.0) else "${it / 1000} KB"
     }
 
     /** `2026-12-22T21:20:00Z` → `2026-12-22`. */
@@ -201,6 +307,295 @@ object GitHubUpdateChecker {
             isDraft = o.optBoolean("draft"),
             apkUrl = apk?.downloadUrl,
             apkSize = apk?.size?.takeIf { it > 0 },
+            apkAssetName = apk?.name,
         )
+    }
+}
+
+/**
+ * Process-wide coordinator for the proactive GitHub update check, Home/Settings dialog,
+ * and in-app APK download/install lifecycle.
+ */
+object GitHubUpdateManager {
+    private const val PREFS_NAME = "github_updater_prefs"
+    private const val KEY_LAST_AUTO_CHECK_MS = "last_auto_check_ms"
+    private const val KEY_SKIPPED_TAG = "skipped_tag"
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val _state = MutableStateFlow(GitHubUpdateUiState())
+    val state: StateFlow<GitHubUpdateUiState> = _state.asStateFlow()
+
+    @Volatile
+    private var sessionDismissedTag: String? = null
+    private var checkJob: Job? = null
+    private var downloadJob: Job? = null
+
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    /**
+     * Runs at most once per [GitHubUpdateMath.AUTO_CHECK_INTERVAL_MS] (12 h) and pops the
+     * update dialog if a newer release is available and has not been skipped or dismissed in this
+     * session.
+     */
+    fun maybeAutoCheck(context: Context, installedVersion: String) {
+        if (!InAppApkInstaller.isSupported) return
+
+        val appContext = context.applicationContext
+        val p = prefs(appContext)
+        val skippedTag = p.getString(KEY_SKIPPED_TAG, null)
+
+        // Reuse session cache immediately without hitting the network again.
+        GitHubUpdateChecker.peekCached(installedVersion)?.let { cached ->
+            _state.update { cur ->
+                val showDialog = cached is UpdateStatus.UpdateAvailable &&
+                    GitHubUpdateMath.shouldShowUpdateDialog(
+                        availableTag = cached.release.tagName,
+                        skippedTag = skippedTag,
+                        sessionDismissedTag = sessionDismissedTag,
+                    )
+                cur.copy(
+                    status = cached,
+                    dialogRelease = if (showDialog) cached.release else cur.dialogRelease,
+                )
+            }
+            return
+        }
+
+        val now = System.currentTimeMillis()
+        val lastCheck = p.getLong(KEY_LAST_AUTO_CHECK_MS, 0L)
+        if (!GitHubUpdateMath.shouldAutoCheck(lastCheck, now)) return
+        if (checkJob?.isActive == true) return
+
+        p.edit().putLong(KEY_LAST_AUTO_CHECK_MS, now).apply()
+        checkJob = scope.launch {
+            val result = GitHubUpdateChecker.check(
+                installed = installedVersion,
+                forceRefresh = false,
+            )
+            _state.update { cur ->
+                val showDialog = result is UpdateStatus.UpdateAvailable &&
+                    GitHubUpdateMath.shouldShowUpdateDialog(
+                        availableTag = result.release.tagName,
+                        skippedTag = p.getString(KEY_SKIPPED_TAG, null),
+                        sessionDismissedTag = sessionDismissedTag,
+                    )
+                cur.copy(
+                    status = result,
+                    dialogRelease = if (showDialog) result.release else cur.dialogRelease,
+                )
+            }
+        }
+    }
+
+    /**
+     * Explicit check triggered from **Settings → About**. Always updates [state] and clears any
+     * prior skipped-version suppression when [forceRefresh] is true.
+     */
+    fun checkNow(
+        context: Context,
+        installedVersion: String,
+        forceRefresh: Boolean = true,
+    ) {
+        if (checkJob?.isActive == true && !forceRefresh) return
+
+        val appContext = context.applicationContext
+        if (forceRefresh) {
+            prefs(appContext).edit()
+                .putLong(KEY_LAST_AUTO_CHECK_MS, System.currentTimeMillis())
+                .remove(KEY_SKIPPED_TAG)
+                .apply()
+            sessionDismissedTag = null
+        }
+
+        checkJob?.cancel()
+        _state.update { it.copy(status = UpdateStatus.Checking) }
+        checkJob = scope.launch {
+            val result = GitHubUpdateChecker.check(
+                installed = installedVersion,
+                forceRefresh = forceRefresh,
+            )
+            _state.update { it.copy(status = result) }
+        }
+    }
+
+    /**
+     * Downloads the release APK in-app with live progress and hands it straight to Android's
+     * package installer (or requests "Install unknown apps" permission first if needed).
+     */
+    fun startUpdate(context: Context, release: GitHubRelease) {
+        if (!InAppApkInstaller.isSupported) return
+
+        val appContext = context.applicationContext
+        downloadJob?.cancel()
+        _state.update {
+            it.copy(
+                installStage = InAppInstallStage.Downloading(
+                    releaseTag = release.tagName,
+                    downloadedBytes = 0L,
+                    totalBytes = release.apkSize ?: -1L,
+                ),
+            )
+        }
+
+        downloadJob = scope.launch {
+            try {
+                val downloadResult = InAppApkInstaller.downloadApk(
+                    context = appContext,
+                    release = release,
+                    onProgress = { downloaded, total ->
+                        _state.update { cur ->
+                            if (cur.installStage is InAppInstallStage.Downloading) {
+                                cur.copy(
+                                    installStage = InAppInstallStage.Downloading(
+                                        releaseTag = release.tagName,
+                                        downloadedBytes = downloaded,
+                                        totalBytes = total,
+                                    ),
+                                )
+                            } else {
+                                cur
+                            }
+                        }
+                    },
+                )
+
+                val apkFile = downloadResult.getOrElse { err ->
+                    _state.update {
+                        it.copy(
+                            installStage = InAppInstallStage.Failed(
+                                releaseTag = release.tagName,
+                                message = err.message?.takeIf { m -> m.isNotBlank() }
+                                    ?: "Couldn't download the update APK.",
+                            ),
+                        )
+                    }
+                    return@launch
+                }
+
+                launchInstallForFile(appContext, release, apkFile)
+            } catch (_: CancellationException) {
+                _state.update { it.copy(installStage = InAppInstallStage.Idle) }
+            }
+        }
+    }
+
+    /**
+     * Automatically resumes installation when the user returns from Android's
+     * "Install unknown apps" settings screen after granting permission.
+     */
+    fun retryInstallAfterPermission(context: Context) {
+        if (!InAppApkInstaller.isSupported) return
+        val stage = _state.value.installStage as? InAppInstallStage.NeedsInstallPermission ?: return
+        val appContext = context.applicationContext
+        if (!InAppApkInstaller.canInstallPackages(appContext)) return
+
+        val apkFile = File(stage.apkFilePath)
+        if (!apkFile.isFile || apkFile.length() <= 0L) {
+            startUpdate(appContext, stage.release)
+            return
+        }
+
+        downloadJob?.cancel()
+        downloadJob = scope.launch {
+            launchInstallForFile(appContext, stage.release, apkFile)
+        }
+    }
+
+    private suspend fun launchInstallForFile(
+        appContext: Context,
+        release: GitHubRelease,
+        apkFile: File,
+    ) {
+        if (!InAppApkInstaller.canInstallPackages(appContext)) {
+            _state.update {
+                it.copy(
+                    installStage = InAppInstallStage.NeedsInstallPermission(
+                        release = release,
+                        apkFilePath = apkFile.absolutePath,
+                    ),
+                )
+            }
+            return
+        }
+
+        _state.update { it.copy(installStage = InAppInstallStage.Installing(release.tagName)) }
+        when (val result = InAppApkInstaller.installApk(appContext, apkFile)) {
+            InstallLaunchResult.Started -> Unit
+            InstallLaunchResult.NeedsPermission -> {
+                _state.update {
+                    it.copy(
+                        installStage = InAppInstallStage.NeedsInstallPermission(
+                            release = release,
+                            apkFilePath = apkFile.absolutePath,
+                        ),
+                    )
+                }
+            }
+            is InstallLaunchResult.Error -> {
+                _state.update {
+                    it.copy(
+                        installStage = InAppInstallStage.Failed(
+                            releaseTag = release.tagName,
+                            message = result.message,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun cancelDownload() {
+        downloadJob?.cancel()
+        downloadJob = null
+        _state.update { it.copy(installStage = InAppInstallStage.Idle) }
+    }
+
+    fun dismissDialogForSession() {
+        val tag = _state.value.dialogRelease?.tagName
+        if (!tag.isNullOrBlank()) {
+            sessionDismissedTag = tag
+        }
+        _state.update { it.copy(dialogRelease = null) }
+    }
+
+    fun skipVersion(context: Context, tagName: String) {
+        downloadJob?.cancel()
+        downloadJob = null
+        sessionDismissedTag = tagName
+        prefs(context).edit().putString(KEY_SKIPPED_TAG, tagName).apply()
+        _state.update {
+            it.copy(
+                dialogRelease = null,
+                installStage = InAppInstallStage.Idle,
+            )
+        }
+    }
+
+    fun onInstallSucceeded() {
+        _state.update {
+            it.copy(
+                dialogRelease = null,
+                installStage = InAppInstallStage.Idle,
+            )
+        }
+    }
+
+    fun onInstallCancelled() {
+        _state.update { it.copy(installStage = InAppInstallStage.Idle) }
+    }
+
+    fun onInstallFailed(message: String) {
+        val tag = (_state.value.status as? UpdateStatus.UpdateAvailable)?.release?.tagName
+            ?: _state.value.dialogRelease?.tagName
+            ?: ""
+        _state.update {
+            it.copy(
+                installStage = InAppInstallStage.Failed(
+                    releaseTag = tag,
+                    message = message,
+                ),
+            )
+        }
     }
 }

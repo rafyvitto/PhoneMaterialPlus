@@ -61,6 +61,7 @@ import com.rafyvitto.phoneplus.ui.home.HomeScreen
 import com.rafyvitto.phoneplus.ui.search.SearchScreen
 import com.rafyvitto.phoneplus.ui.settings.AboutScreen
 import com.rafyvitto.phoneplus.ui.settings.BlockedNumbersScreen
+import com.rafyvitto.phoneplus.ui.settings.GitHubUpdateDialogHost
 import com.rafyvitto.phoneplus.ui.settings.QuickResponsesScreen
 import com.rafyvitto.phoneplus.ui.settings.SettingsScreen
 import com.rafyvitto.phoneplus.ui.theme.AuroraColors
@@ -201,6 +202,9 @@ fun PhonePlusApp(vm: DialerViewModel) {
                 onComplete = { vm.setOnboardingCompleted(true) },
             )
         }
+
+        // Proactive GitHub Releases update dialog (active after onboarding completes)
+        GitHubUpdateDialogHost(enabled = settings.hasCompletedOnboarding)
     }
 }
 

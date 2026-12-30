@@ -19,8 +19,10 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <!-- About: check GitHub Releases for updates and load the developer avatar. -->
+    <!-- About & in-app updater: check GitHub Releases for updates, download APKs, and load the developer avatar. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- Optional ("Display over other apps"): the Frosted / Liquid Glass incoming-call pop-up. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Optional: approximate location for the opt-in nearby-places search (OpenStreetMap). -->
@@ -157,6 +159,10 @@
 
         <receiver
             android:name=".telecom.MissedCallDismissReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".update.GitHubInstallResultReceiver"
             android:exported="false" />
 
         <!-- Call recording: Shizuku hands its binder to the app through this provider. -->
