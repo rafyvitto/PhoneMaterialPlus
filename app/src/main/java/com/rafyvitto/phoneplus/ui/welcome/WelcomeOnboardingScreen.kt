@@ -112,7 +112,7 @@ internal enum class WelcomeStep(
     VISUAL_STYLE(
         tag = "Style",
         title = "Pick your design system",
-        subtitle = "Choose Aurora Expressive, solid Material 3, Frosted acrylic, or Liquid Glass.",
+        subtitle = "Choose Red Crimson, Aurora Expressive, solid Material 3, Frosted acrylic, or Liquid Glass.",
     ),
     RESTRICTED_AND_USAGE(
         tag = "Permissions",
@@ -602,7 +602,7 @@ private fun WelcomeStyleStep(
             DarkThemeOption.LIGHT -> "Light"
             DarkThemeOption.DARK -> "Dark"
         },
-        iconShape = M3ExpressivePolygons.Cookie9Sided,
+        iconShape = if (active.isAurora) M3ExpressivePolygons.Cookie9Sided else RoundedCornerShape(15.dp),
     )
 
     WelcomeSectionCard(title = "Design system") {
@@ -636,13 +636,17 @@ private fun WelcomeStyleStep(
     }
 
     WelcomeSectionCard(title = "Backdrop & call photos") {
-        if (active.isGlass || active.isAurora) {
+        if (active.isGlass || active.isAurora || active.isRedCrimson) {
             SettingsToggleRow(
-                title = if (active.isAurora) "Aurora backdrop glow" else "Hue background",
-                subtitle = if (active.isAurora) {
-                    "Subtle orchid-cyan ambient glow over the velvet plum canvas"
-                } else {
-                    "Soft ambient colour glow behind frosted and liquid glass surfaces"
+                title = when {
+                    active.isRedCrimson -> "Crimson ambient glow"
+                    active.isAurora -> "Aurora backdrop glow"
+                    else -> "Hue background"
+                },
+                subtitle = when {
+                    active.isRedCrimson -> "Subtle electric telemetry glow over the pitch obsidian canvas"
+                    active.isAurora -> "Subtle orchid-cyan ambient glow over the velvet plum canvas"
+                    else -> "Soft ambient colour glow behind frosted and liquid glass surfaces"
                 },
                 icon = Icons.Filled.Gradient,
                 checked = settings.theme.hueBackground,

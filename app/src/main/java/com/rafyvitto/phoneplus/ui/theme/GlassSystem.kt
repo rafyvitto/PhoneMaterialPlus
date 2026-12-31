@@ -39,6 +39,7 @@ import kotlin.math.min
  * - [LIQUID]: Liquid Glass: clear refractive glass with tilt-reactive specular rims.
  */
 enum class DesignSystem(val key: String, val label: String, val description: String) {
+    RED_CRIMSON("red_crimson", "Red Crimson", "Obsidian OLED surfaces & electric crimson telemetry"),
     AURORA("aurora", "Aurora Expressive", "Velvet plum surfaces, scalloped badges & orchid-cyan rims"),
     EXPRESSIVE("expressive", "Material 3 Expressive", "Solid tonal surfaces"),
     FROSTED("frosted", "Material 3 Frosted", "Milky frosted acrylic over a soft colour backdrop"),
@@ -47,8 +48,9 @@ enum class DesignSystem(val key: String, val label: String, val description: Str
 
     val isGlass: Boolean get() = this == FROSTED || this == LIQUID
     val isAurora: Boolean get() = this == AURORA
+    val isRedCrimson: Boolean get() = this == RED_CRIMSON
     /** Whether floating pill nav bar & custom dialpad FAB chrome should be used on Home. */
-    val usesFloatingChrome: Boolean get() = isGlass || isAurora
+    val usesFloatingChrome: Boolean get() = isGlass || isAurora || isRedCrimson
 
     companion object {
         fun fromKey(key: String?): DesignSystem = entries.firstOrNull { it.key == key } ?: EXPRESSIVE
@@ -70,9 +72,13 @@ data class GlassSpec(
     val hazeState: HazeState? = null,
     val auroraRimGlow: Float = AuroraMath.DEFAULT_RIM_GLOW,
     val scallopedBadges: Boolean = true,
+    val crimsonAccent: RedCrimsonAccentPreset = RedCrimsonAccentPreset.CRIMSON,
+    val crimsonSurfaceMode: RedCrimsonSurfaceMode = RedCrimsonSurfaceMode.OBSIDIAN,
+    val crimsonPulseGlow: Float = RedCrimsonMath.DEFAULT_PULSE_GLOW,
 ) {
     val active: Boolean get() = mode.isGlass
     val isAurora: Boolean get() = mode.isAurora
+    val isRedCrimson: Boolean get() = mode.isRedCrimson
     val usesFloatingChrome: Boolean get() = mode.usesFloatingChrome
 
     /**
@@ -107,14 +113,14 @@ object GlassMath {
         } else {
             floatArrayOf(0.20f, 0.30f, 0.34f, 0.40f, 0.48f, 0.26f)
         }
-        DesignSystem.EXPRESSIVE, DesignSystem.AURORA -> floatArrayOf(1f, 1f, 1f, 1f, 1f, 1f)
+        DesignSystem.EXPRESSIVE, DesignSystem.AURORA, DesignSystem.RED_CRIMSON -> floatArrayOf(1f, 1f, 1f, 1f, 1f, 1f)
     }
 
     /** Opacity of accent containers on glass ([GlassSpec.tint]). */
     fun accentAlpha(mode: DesignSystem, strong: Boolean): Float = when (mode) {
         DesignSystem.FROSTED -> if (strong) 0.88f else 0.62f
         DesignSystem.LIQUID -> if (strong) 0.80f else 0.46f
-        DesignSystem.EXPRESSIVE, DesignSystem.AURORA -> 1f
+        DesignSystem.EXPRESSIVE, DesignSystem.AURORA, DesignSystem.RED_CRIMSON -> 1f
     }
 
     /**
@@ -127,7 +133,7 @@ object GlassMath {
     fun chromeFallbackAlpha(mode: DesignSystem, dark: Boolean): Float = when (mode) {
         DesignSystem.FROSTED -> if (dark) 0.72f else 0.78f
         DesignSystem.LIQUID -> if (dark) 0.42f else 0.50f
-        DesignSystem.EXPRESSIVE, DesignSystem.AURORA -> 1f
+        DesignSystem.EXPRESSIVE, DesignSystem.AURORA, DesignSystem.RED_CRIMSON -> 1f
     }
 }
 
@@ -165,6 +171,12 @@ fun ColorScheme.withGlass(mode: DesignSystem, dark: Boolean): ColorScheme {
  */
 fun glassBorder(glass: GlassSpec, emphasized: Boolean = false): BorderStroke? = when (glass.mode) {
     DesignSystem.EXPRESSIVE -> null
+    DesignSystem.RED_CRIMSON -> redCrimsonRimBorder(
+        accent = glass.crimsonAccent.primaryColor,
+        glow = glass.crimsonPulseGlow,
+        dark = glass.dark,
+        emphasized = emphasized,
+    )
     DesignSystem.AURORA -> auroraRimBorder(glass.auroraRimGlow, glass.dark, emphasized = emphasized)
     DesignSystem.FROSTED -> BorderStroke(1.dp, Color.White.copy(alpha = if (glass.dark) 0.14f else 0.70f))
     DesignSystem.LIQUID -> BorderStroke(
@@ -179,11 +191,28 @@ fun glassBorder(glass: GlassSpec, emphasized: Boolean = false): BorderStroke? = 
 }
 
 /**
- * Soft sheen behind a card: an orchid-to-cyan velvet glow for Aurora, a top sheen for Frosted,
- * and a diagonal caustic gloss for Liquid Glass. Drawn behind the fill so it never washes over text.
+ * Soft sheen behind a card: a crimson telemetry sheen for Red Crimson, an orchid-to-cyan velvet
+ * glow for Aurora, a top sheen for Frosted, and a diagonal caustic gloss for Liquid Glass. Drawn
+ * behind the fill so it never washes over text.
  */
 fun Modifier.glassSheen(glass: GlassSpec): Modifier = when (glass.mode) {
     DesignSystem.EXPRESSIVE -> this
+    DesignSystem.RED_CRIMSON -> drawBehind {
+        val g = RedCrimsonMath.clampPulseGlow(glass.crimsonPulseGlow)
+        if (g > 0.01f) {
+            val accent = glass.crimsonAccent.primaryColor.copy(alpha = (if (glass.dark) 0.06f else 0.04f) * g)
+            val hi = glass.crimsonAccent.highlightColor.copy(alpha = (if (glass.dark) 0.04f else 0.03f) * g)
+            drawRect(
+                Brush.linearGradient(
+                    0f to accent,
+                    0.48f to Color.Transparent,
+                    1f to hi,
+                    start = Offset.Zero,
+                    end = Offset(size.width, size.height),
+                ),
+            )
+        }
+    }
     DesignSystem.AURORA -> drawBehind {
         val g = AuroraMath.clampRimGlow(glass.auroraRimGlow)
         if (g > 0.01f) {
@@ -323,6 +352,18 @@ fun Modifier.glassSurface(
     val clipped = this.clip(shape)
     return when (glass.mode) {
         DesignSystem.EXPRESSIVE -> clipped.background(color)
+        DesignSystem.RED_CRIMSON -> {
+            val rim = redCrimsonRimBorder(
+                accent = glass.crimsonAccent.primaryColor,
+                glow = glass.crimsonPulseGlow,
+                dark = glass.dark,
+                emphasized = accent,
+            )
+            clipped
+                .background(color)
+                .glassSheen(glass)
+                .border(rim, shape)
+        }
         DesignSystem.AURORA -> {
             val rim = auroraRimBorder(glass.auroraRimGlow, glass.dark, emphasized = accent)
             clipped

@@ -98,8 +98,12 @@ import com.rafyvitto.phoneplus.ui.theme.DesignSystem
 import com.rafyvitto.phoneplus.ui.theme.LocalGlass
 import com.rafyvitto.phoneplus.ui.theme.M3ExpressiveMotion
 import com.rafyvitto.phoneplus.ui.theme.M3ExpressivePolygons
+import com.rafyvitto.phoneplus.ui.theme.RedCrimsonAccentPreset
+import com.rafyvitto.phoneplus.ui.theme.RedCrimsonMath
+import com.rafyvitto.phoneplus.ui.theme.RedCrimsonSurfaceMode
 import com.rafyvitto.phoneplus.ui.theme.auroraAccentBrush
 import com.rafyvitto.phoneplus.ui.theme.generateStyledColorScheme
+import com.rafyvitto.phoneplus.ui.theme.redCrimsonAccentBrush
 import com.rafyvitto.phoneplus.ui.theme.resolveBadgeShape
 import kotlin.math.roundToInt
 
@@ -139,7 +143,8 @@ fun SettingsScreen(vm: DialerViewModel, onBack: () -> Unit, onRequestDefaultDial
     val showSetupGroup = q.isEmpty() && (!isDefault || !usageAccess || needsOverlay)
 
     val showAppearance = matches(
-        "appearance", "theme", "design system", "aurora", "frosted", "liquid", "glass",
+        "appearance", "theme", "design system", "red crimson", "crimson", "obsidian", "oled", "pulse",
+        "aurora", "frosted", "liquid", "glass",
         "dark", "light", "system", "navigation bar", "one ui", "pill", "rounded", "squared",
         "accent", "color", "hue", "rim", "glow", "scalloped", "badges",
     )
@@ -290,7 +295,78 @@ fun SettingsScreen(vm: DialerViewModel, onBack: () -> Unit, onRequestDefaultDial
                             )
                         }
 
-                        if (theme.designSystem.isAurora) {
+                        if (theme.designSystem.isRedCrimson) {
+                            SettingsRowDivider(inset = 16.dp)
+                            CrimsonPulseGlowRow(
+                                preset = theme.crimsonAccent,
+                                value = theme.crimsonPulseGlow,
+                                onValueChange = vm::setCrimsonPulseGlow,
+                            )
+                            SettingsRowDivider(inset = 16.dp)
+                            Column(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Text(
+                                    text = "Surface depth",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = cs.onSurface,
+                                )
+                                SettingsSegmentedTrack(
+                                    options = RedCrimsonSurfaceMode.entries,
+                                    selected = theme.crimsonSurfaceMode,
+                                    label = { it.label },
+                                    onPick = vm::setCrimsonSurfaceMode,
+                                )
+                            }
+                            SettingsRowDivider(inset = 16.dp)
+                            Column(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "Pulse accent",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = cs.onSurface,
+                                    )
+                                    Text(
+                                        text = theme.crimsonAccent.label,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = cs.primary,
+                                    )
+                                }
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    RedCrimsonAccentPreset.entries.forEach { preset ->
+                                        CrimsonPresetSwatch(
+                                            preset = preset,
+                                            selected = theme.crimsonAccent == preset,
+                                            onClick = { vm.setCrimsonAccent(preset) },
+                                        )
+                                    }
+                                }
+                            }
+                            SettingsRowDivider()
+                            SettingsToggleRow(
+                                title = "Crimson ambient glow",
+                                subtitle = "Subtle electric telemetry glow over the obsidian canvas",
+                                icon = Icons.Filled.Gradient,
+                                checked = theme.hueBackground,
+                                iconTint = cs.primary,
+                                onCheckedChange = vm::setHueBackground,
+                            )
+                        } else if (theme.designSystem.isAurora) {
                             SettingsRowDivider(inset = 16.dp)
                             AuroraRimGlowRow(
                                 value = theme.auroraRimGlow,
@@ -386,7 +462,7 @@ fun SettingsScreen(vm: DialerViewModel, onBack: () -> Unit, onRequestDefaultDial
                             )
                         }
 
-                        if (!theme.designSystem.isAurora) {
+                        if (!theme.designSystem.isAurora && !theme.designSystem.isRedCrimson) {
                             SettingsRowDivider(inset = 16.dp)
                             Column(
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
@@ -625,6 +701,127 @@ fun SettingsScreen(vm: DialerViewModel, onBack: () -> Unit, onRequestDefaultDial
                     }
                 }
             }
+        }
+    }
+}
+
+/** Pulse rim glow slider for Red Crimson (0%..120%). */
+@Composable
+private fun CrimsonPulseGlowRow(
+    preset: RedCrimsonAccentPreset,
+    value: Float,
+    onValueChange: (Float) -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val clamped = RedCrimsonMath.clampPulseGlow(value)
+    val fraction = (clamped / RedCrimsonMath.MAX_PULSE_GLOW).coerceIn(0f, 1f)
+    val pct = (clamped * 100f).roundToInt()
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Pulse rim glow",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = cs.onSurface,
+            )
+            Text(
+                text = "$pct%",
+                style = MaterialTheme.typography.labelMedium,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                color = cs.primary,
+            )
+        }
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(30.dp)
+                .semantics { contentDescription = "Pulse rim glow $pct percent" }
+                .pointerInput(Unit) {
+                    detectTapGestures { offset ->
+                        if (size.width > 0) {
+                            onValueChange(((offset.x / size.width).coerceIn(0f, 1f)) * RedCrimsonMath.MAX_PULSE_GLOW)
+                        }
+                    }
+                }
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures { change, _ ->
+                        change.consume()
+                        if (size.width > 0) {
+                            onValueChange(((change.position.x / size.width).coerceIn(0f, 1f)) * RedCrimsonMath.MAX_PULSE_GLOW)
+                        }
+                    }
+                },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            val trackHeight = 10.dp
+            val thumbWidth = 4.dp
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(trackHeight)
+                    .clip(CircleShape)
+                    .background(cs.surfaceContainerHighest),
+            ) {
+                if (fraction > 0.005f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(fraction)
+                            .height(trackHeight)
+                            .clip(CircleShape)
+                            .background(redCrimsonAccentBrush(preset)),
+                    )
+                }
+            }
+            val usableWidth = (maxWidth - thumbWidth).coerceAtLeast(0.dp)
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset((usableWidth * fraction).roundToPx(), 0) }
+                    .size(width = thumbWidth, height = 26.dp)
+                    .clip(CircleShape)
+                    .background(cs.onSurface),
+            )
+        }
+    }
+}
+
+/** Curated preset swatch for Red Crimson (circle at rest, morphs to 9-sided cookie when selected). */
+@Composable
+private fun CrimsonPresetSwatch(
+    preset: RedCrimsonAccentPreset,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val ring by animateDpAsState(if (selected) 2.5.dp else 0.dp, M3ExpressiveMotion.fastSpatial(), label = "crimsonRing")
+    val shape = if (selected) M3ExpressivePolygons.Cookie9Sided else CircleShape
+    val tint = preset.primaryColor
+    val checkTint = if (tint.luminance() > 0.55f) Color(0xFF140C0E) else Color.White
+    Box(
+        modifier = Modifier
+            .size(46.dp)
+            .border(BorderStroke(ring, tint), CircleShape)
+            .padding(4.dp)
+            .clip(shape)
+            .background(tint)
+            .clickable(onClick = onClick)
+            .semantics {
+                contentDescription = preset.label
+                this.selected = selected
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) {
+            Icon(Icons.Filled.Check, contentDescription = null, tint = checkTint, modifier = Modifier.size(18.dp))
         }
     }
 }

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.WaterDrop
@@ -47,11 +48,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -246,8 +249,10 @@ internal fun SettingsMenuRow(
     onClick: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    val glass = LocalGlass.current
+    val useMono = glass.isRedCrimson
     val rowBg by animateColorAsState(
-        targetValue = if (selected) cs.primary.copy(alpha = 0.13f) else Color.Transparent,
+        targetValue = if (selected) cs.primary.copy(alpha = if (glass.isRedCrimson) 0.16f else 0.13f) else Color.Transparent,
         animationSpec = tween(180),
         label = "SettingsMenuRowBg",
     )
@@ -284,6 +289,7 @@ internal fun SettingsMenuRow(
                 Text(
                     text = value,
                     style = MaterialTheme.typography.bodyMedium,
+                    fontFamily = if (useMono) FontFamily.Monospace else null,
                     color = if (selected) cs.primary.copy(alpha = 0.88f) else cs.onSurfaceVariant,
                     textAlign = TextAlign.End,
                     maxLines = 1,
@@ -318,6 +324,7 @@ internal fun SettingsMenuRow(
                 Text(
                     text = value,
                     style = MaterialTheme.typography.labelLarge,
+                    fontFamily = if (useMono) FontFamily.Monospace else null,
                     color = cs.primary,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -568,6 +575,7 @@ internal fun SettingsHeroBanner(
 }
 
 internal fun designSystemIcon(system: DesignSystem): ImageVector = when (system) {
+    DesignSystem.RED_CRIMSON -> Icons.Filled.Favorite
     DesignSystem.AURORA -> Icons.Filled.AutoAwesome
     DesignSystem.EXPRESSIVE -> Icons.Filled.Palette
     DesignSystem.FROSTED -> Icons.Filled.AcUnit
@@ -575,6 +583,13 @@ internal fun designSystemIcon(system: DesignSystem): ImageVector = when (system)
 }
 
 internal fun designSystemHeroBrush(system: DesignSystem, cs: ColorScheme): Brush = when (system) {
+    DesignSystem.RED_CRIMSON -> Brush.linearGradient(
+        listOf(
+            Color(0xFF1A090F),
+            lerp(Color(0xFF160A0E), cs.primary, 0.36f),
+            Color(0xFF140C10),
+        ),
+    )
     DesignSystem.AURORA -> Brush.linearGradient(
         listOf(Color(0xFF4B287C), Color(0xFF2F3AC0), Color(0xFF106F84)),
     )

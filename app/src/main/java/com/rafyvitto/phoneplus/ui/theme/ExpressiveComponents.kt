@@ -155,7 +155,7 @@ fun ExpressiveButton(
             variant == ExpressiveButtonVariant.OUTLINED ->
                 BorderStroke(1.dp, if (enabled) cs.outline else cs.onSurface.copy(alpha = 0.12f))
             realGlass -> null // the glass bevel / lens rim draws the edge
-            glass.isAurora -> glassBorder(glass, emphasized = variant == ExpressiveButtonVariant.FILLED)
+            glass.isAurora || glass.isRedCrimson -> glassBorder(glass, emphasized = variant == ExpressiveButtonVariant.FILLED)
             else -> glassBorder(glass)
         },
         modifier = modifier
@@ -298,7 +298,7 @@ fun <T> ExpressiveConnectedButtonGroup(
                 topEnd = endCorner,
                 bottomEnd = endCorner,
             )
-            val auroraSegBorder = if (glass.isAurora) glassBorder(glass, emphasized = checked) else null
+            val themedSegBorder = if (glass.isAurora || glass.isRedCrimson) glassBorder(glass, emphasized = checked) else null
             Box(
                 modifier = Modifier
                     .weight(animatedWeight.coerceAtLeast(0.5f))
@@ -311,7 +311,7 @@ fun <T> ExpressiveConnectedButtonGroup(
                         },
                     )
                     .background(bg)
-                    .then(if (auroraSegBorder != null) Modifier.border(auroraSegBorder, shape) else Modifier)
+                    .then(if (themedSegBorder != null) Modifier.border(themedSegBorder, shape) else Modifier)
                     .semantics { selected = checked }
                     .pointerInput(item.value, index) {
                         detectTapGestures(

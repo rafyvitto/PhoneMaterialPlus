@@ -78,9 +78,12 @@ import com.rafyvitto.phoneplus.ui.HomeTab
 import com.rafyvitto.phoneplus.ui.theme.AuroraColors
 import com.rafyvitto.phoneplus.ui.theme.LocalGlass
 import com.rafyvitto.phoneplus.ui.theme.M3ExpressiveMotion
+import com.rafyvitto.phoneplus.ui.theme.RedCrimsonColors
+import com.rafyvitto.phoneplus.ui.theme.RedCrimsonSurfaceMode
 import com.rafyvitto.phoneplus.ui.theme.auroraRimBorder
 import com.rafyvitto.phoneplus.ui.theme.glassBorder
 import com.rafyvitto.phoneplus.ui.theme.glassSurface
+import com.rafyvitto.phoneplus.ui.theme.redCrimsonRimBorder
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazePerformanceMode
@@ -314,14 +317,14 @@ internal fun GlassNavBar(selected: HomeTab, badges: TabBadges, onSelect: (HomeTa
         ) {
             val itemWidth = maxWidth / TABS.size
             val indicatorX by animateDpAsState(itemWidth * selectedIndex, M3ExpressiveMotion.defaultSpatial(), label = "navIndicator")
-            val indicatorBorder = glassBorder(glass, emphasized = glass.isAurora)
+            val indicatorBorder = glassBorder(glass, emphasized = glass.isAurora || glass.isRedCrimson)
             Box(
                 Modifier
                     .offset { androidx.compose.ui.unit.IntOffset(indicatorX.roundToPx(), 0) }
                     .width(itemWidth)
                     .fillMaxHeight()
                     .clip(indicatorShape)
-                    .background(if (glass.isAurora) cs.primaryContainer else glass.tint(cs.secondaryContainer))
+                    .background(if (glass.isAurora || glass.isRedCrimson) cs.primaryContainer else glass.tint(cs.secondaryContainer))
                     .then(indicatorBorder?.let { Modifier.border(it, indicatorShape) } ?: Modifier),
             )
             Row(Modifier.fillMaxSize()) {
@@ -390,6 +393,11 @@ internal fun OneUiBottomBlurBackdrop(
     val glass = LocalGlass.current
     val isDark = (glass.opaqueScheme ?: cs).surface.luminance() < 0.5f
     val bgColor = when {
+        glass.isRedCrimson -> when {
+            !isDark -> RedCrimsonColors.LightSurface
+            glass.crimsonSurfaceMode == RedCrimsonSurfaceMode.OLED_BLACK -> Color.Black
+            else -> RedCrimsonColors.ObsidianBg
+        }
         glass.isAurora -> if (isDark) AuroraColors.Surface else AuroraColors.LightSurface
         else -> (glass.opaqueScheme ?: cs).surface
     }
@@ -478,35 +486,58 @@ internal fun OneUiNavBar(
     )
 
     val pillColor = when {
+        glass.isRedCrimson -> (
+            if (isDark) {
+                if (glass.crimsonSurfaceMode == RedCrimsonSurfaceMode.OLED_BLACK) Color(0xFF0A0809) else RedCrimsonColors.CardDark
+            } else {
+                RedCrimsonColors.LightCard
+            }
+            ).copy(alpha = 0.94f)
         glass.isAurora -> (if (isDark) AuroraColors.Card else AuroraColors.LightCard).copy(alpha = 0.92f)
         isDark -> Color(0xFF222225).copy(alpha = 0.94f)
         else -> Color(0xFFF3F3F7).copy(alpha = 0.94f)
     }
     val activeCapsuleColor = when {
         glass.active -> glass.tint(cs.secondaryContainer)
+        glass.isRedCrimson -> cs.primaryContainer.copy(alpha = 0.96f)
         glass.isAurora -> (if (isDark) AuroraColors.Cookie else AuroraColors.LightCookie).copy(alpha = 0.96f)
         isDark -> Color(0xFF3C3C40)
         else -> Color(0xFFFFFFFF)
     }
     val activeFg = when {
         glass.active -> cs.onSecondaryContainer
+        glass.isRedCrimson -> if (isDark) RedCrimsonColors.TextPrimary else cs.onPrimaryContainer
         glass.isAurora -> if (isDark) Color.White else cs.onSurface
         isDark -> Color.White
         else -> Color(0xFF141417)
     }
     val inactiveFg = when {
         glass.active -> cs.onSurfaceVariant
+        glass.isRedCrimson -> if (isDark) RedCrimsonColors.TextMuted else cs.onSurfaceVariant
         glass.isAurora -> if (isDark) Color(0xFFD5CEF0) else Color(0xFF53486B)
         isDark -> Color(0xFFEAEAEF)
         else -> Color(0xFF42424A)
     }
     val outerRim = when {
+        glass.isRedCrimson -> redCrimsonRimBorder(
+            accent = glass.crimsonAccent.primaryColor,
+            glow = glass.crimsonPulseGlow,
+            dark = isDark,
+            width = 1.dp,
+        )
         glass.isAurora -> auroraRimBorder(rimGlow = glass.auroraRimGlow, dark = isDark, width = 1.dp)
         isDark -> BorderStroke(0.5.dp, Color.White.copy(alpha = 0.06f))
         else -> BorderStroke(0.6.dp, Color.Black.copy(alpha = 0.06f))
     }
     val activeRim = when {
         glass.active -> glassBorder(glass)
+        glass.isRedCrimson -> redCrimsonRimBorder(
+            accent = glass.crimsonAccent.primaryColor,
+            glow = glass.crimsonPulseGlow,
+            dark = isDark,
+            emphasized = true,
+            width = 1.dp,
+        )
         glass.isAurora -> auroraRimBorder(rimGlow = glass.auroraRimGlow, dark = isDark, emphasized = true, width = 1.dp)
         isDark -> null
         else -> BorderStroke(0.5.dp, Color.White.copy(alpha = 0.85f))

@@ -59,7 +59,7 @@ fun PageScaffold(
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val glass = com.rafyvitto.phoneplus.ui.theme.LocalGlass.current
-    val transparentBackdrop = glass.active || (glass.isAurora && com.rafyvitto.phoneplus.ui.theme.LocalHueBackground.current)
+    val transparentBackdrop = glass.active || ((glass.isAurora || glass.isRedCrimson) && com.rafyvitto.phoneplus.ui.theme.LocalHueBackground.current)
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = if (transparentBackdrop) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.surface,

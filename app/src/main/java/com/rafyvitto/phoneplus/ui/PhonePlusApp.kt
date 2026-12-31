@@ -70,6 +70,9 @@ import com.rafyvitto.phoneplus.ui.theme.HueBlurBackground
 import com.rafyvitto.phoneplus.ui.theme.LocalGlass
 import com.rafyvitto.phoneplus.ui.theme.LocalHueBackground
 import com.rafyvitto.phoneplus.ui.theme.PlainDarkBackground
+import com.rafyvitto.phoneplus.ui.theme.RedCrimsonColors
+import com.rafyvitto.phoneplus.ui.theme.RedCrimsonMath
+import com.rafyvitto.phoneplus.ui.theme.RedCrimsonSurfaceMode
 import androidx.compose.foundation.background
 import com.rafyvitto.phoneplus.ui.theme.M3ExpressiveMotion
 import com.rafyvitto.phoneplus.ui.welcome.WelcomeOnboardingScreen
@@ -140,7 +143,8 @@ fun PhonePlusApp(vm: DialerViewModel) {
     val glass = LocalGlass.current
     val appHaze = rememberHazeState()
     val auroraBackdrop = glass.isAurora && LocalHueBackground.current
-    val transparentRoot = glass.active || auroraBackdrop
+    val crimsonBackdrop = glass.isRedCrimson && LocalHueBackground.current
+    val transparentRoot = glass.active || auroraBackdrop || crimsonBackdrop
     Box(Modifier.fillMaxSize()) {
         if (glass.active) {
             // Frosted / Liquid Glass: a soft hue field the see-through surfaces sit on. Static here
@@ -165,6 +169,23 @@ fun PhonePlusApp(vm: DialerViewModel) {
                         .background(plain),
                 )
             }
+        } else if (crimsonBackdrop) {
+            // Red Crimson: pitch obsidian / OLED canvas with restrained electric crimson telemetry glow.
+            val baseBg = when {
+                !glass.dark -> RedCrimsonColors.LightSurface
+                glass.crimsonSurfaceMode == RedCrimsonSurfaceMode.OLED_BLACK -> Color.Black
+                else -> RedCrimsonColors.ObsidianBg
+            }
+            HueBlurBackground(
+                base = baseBg,
+                colors = listOf(
+                    glass.crimsonAccent.primaryColor,
+                    glass.crimsonAccent.highlightColor,
+                    glass.crimsonAccent.primaryColor,
+                ),
+                intensity = RedCrimsonMath.backdropGlowAlpha(glass.crimsonPulseGlow, glass.dark),
+                animated = false,
+            )
         } else if (auroraBackdrop) {
             // Aurora Expressive: deep velvet aubergine canvas with soft orchid & cyan ambient glow.
             HueBlurBackground(

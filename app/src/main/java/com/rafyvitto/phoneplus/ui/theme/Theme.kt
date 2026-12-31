@@ -32,6 +32,12 @@ data class ThemeOptions(
     val auroraRimGlow: Float = AuroraMath.DEFAULT_RIM_GLOW,
     /** Use scalloped M3 Expressive Cookie medallions for settings/hero badges. */
     val scallopedBadges: Boolean = true,
+    /** Curated accent preset for the Red Crimson design system. */
+    val crimsonAccent: RedCrimsonAccentPreset = RedCrimsonAccentPreset.CRIMSON,
+    /** Dark surface contrast (Obsidian vs pure OLED Black) on Red Crimson. */
+    val crimsonSurfaceMode: RedCrimsonSurfaceMode = RedCrimsonSurfaceMode.OBSIDIAN,
+    /** Rim & pulse glow intensity (0..1.2) on Red Crimson. */
+    val crimsonPulseGlow: Float = RedCrimsonMath.DEFAULT_PULSE_GLOW,
 )
 
 /** Whether the app (not the call screens) draws the hue backdrop; provided by [PhonePlusTheme]. */
@@ -80,6 +86,9 @@ fun PhonePlusTheme(
         hazeState = LocalGlass.current.hazeState,
         auroraRimGlow = options.auroraRimGlow,
         scallopedBadges = options.scallopedBadges,
+        crimsonAccent = options.crimsonAccent,
+        crimsonSurfaceMode = options.crimsonSurfaceMode,
+        crimsonPulseGlow = options.crimsonPulseGlow,
     )
     val light = rememberLiquidLightDirection(enabled = mode == DesignSystem.LIQUID)
     CompositionLocalProvider(
@@ -102,6 +111,13 @@ fun PhonePlusTheme(
  * on Android 12+) and [ColorStyleOption]. Ported from MotoFoldCher's `buildLauncherColorScheme`.
  */
 fun buildPhoneColorScheme(context: Context, options: ThemeOptions, useDark: Boolean): ColorScheme {
+    if (options.designSystem == DesignSystem.RED_CRIMSON) {
+        return buildRedCrimsonColorScheme(
+            useDark = useDark,
+            preset = options.crimsonAccent,
+            surfaceMode = options.crimsonSurfaceMode,
+        )
+    }
     if (options.designSystem == DesignSystem.AURORA) {
         return buildAuroraColorScheme(useDark)
     }

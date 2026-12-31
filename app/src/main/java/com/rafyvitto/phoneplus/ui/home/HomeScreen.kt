@@ -163,7 +163,7 @@ fun HomeScreen(
     val oneUiNav = settings.oneUiNavBar
     val useFloatingBar = floatingChrome || oneUiNav
     val navHaze = if (glass.active) (glass.hazeState ?: appHazeFallback) else appHazeFallback
-    val transparentBackdrop = glass.active || (glass.isAurora && com.rafyvitto.phoneplus.ui.theme.LocalHueBackground.current)
+    val transparentBackdrop = glass.active || ((glass.isAurora || glass.isRedCrimson) && com.rafyvitto.phoneplus.ui.theme.LocalHueBackground.current)
 
     val density = LocalDensity.current
     var oneUiNavVisible by remember { mutableStateOf(true) }
@@ -438,7 +438,7 @@ private fun SearchPill(
             Icon(
                 Icons.Filled.Search,
                 contentDescription = null,
-                tint = if (LocalGlass.current.isAurora) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (LocalGlass.current.isAurora || LocalGlass.current.isRedCrimson) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
                 "Search contacts",

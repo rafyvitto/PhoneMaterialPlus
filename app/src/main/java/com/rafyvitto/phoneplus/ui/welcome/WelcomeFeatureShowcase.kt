@@ -103,6 +103,7 @@ import com.rafyvitto.phoneplus.ui.theme.CallColors
 import com.rafyvitto.phoneplus.ui.theme.ExpressiveHeroBadge
 import com.rafyvitto.phoneplus.ui.theme.M3ExpressiveMotion
 import com.rafyvitto.phoneplus.ui.theme.M3ExpressivePolygons
+import com.rafyvitto.phoneplus.ui.theme.RedCrimsonColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -133,13 +134,13 @@ internal object WelcomeFeatureShowcaseCatalog {
     fun buildFeatures(): List<WelcomeShowcaseFeature> = listOf(
         WelcomeShowcaseFeature(
             id = WelcomeShowcaseFeatureId.DESIGN_SYSTEMS,
-            chipLabel = "Aurora & Glass",
-            eyebrow = "DESIGN SYSTEMS",
-            title = "Aurora Expressive & Glass",
-            description = "Velvet plum Aurora surfaces with orchid-cyan rims, AGSL Liquid Glass refraction, M3 Frosted acrylic, and One UI floating pill chrome.",
+            chipLabel = "Themes & Glass",
+            eyebrow = "FIVE DESIGN SYSTEMS",
+            title = "Red Crimson, Aurora & Glass",
+            description = "Pitch obsidian Red Crimson with electric crimson rims, velvet plum Aurora Expressive, AGSL Liquid Glass, and M3 Frosted acrylic.",
             badgeIcon = Icons.Filled.AutoAwesome,
             badgeShape = M3ExpressivePolygons.Cookie9Sided,
-            highlights = listOf("Aurora Expressive", "Liquid Glass", "One UI Pill"),
+            highlights = listOf("Red Crimson", "Aurora Expressive", "Liquid Glass"),
         ),
         WelcomeShowcaseFeature(
             id = WelcomeShowcaseFeatureId.INCOMING_CALLS,
@@ -623,9 +624,9 @@ private fun StudioModePills(
 
 @Composable
 private fun DesignSystemsStudioRender(masterPhase: Float) {
-    val styleLabels = listOf("Aurora Expressive", "Liquid Glass", "M3 Frosted")
-    val activeIdx = ((masterPhase * 3f).toInt()).coerceIn(0, 2)
-    val localT = (masterPhase * 3f) % 1f
+    val styleLabels = listOf("Red Crimson", "Aurora", "Liquid Glass", "Frosted")
+    val activeIdx = ((masterPhase * 4f).toInt()).coerceIn(0, 3)
+    val localT = (masterPhase * 4f) % 1f
 
     Column(
         modifier = Modifier
@@ -636,7 +637,7 @@ private fun DesignSystemsStudioRender(masterPhase: Float) {
         StudioModePills(
             labels = styleLabels,
             activeIdx = activeIdx,
-            activeColors = listOf(AuroraColors.Orchid, Color.White, AuroraColors.Cyan),
+            activeColors = listOf(RedCrimsonColors.Crimson, AuroraColors.Orchid, Color.White, AuroraColors.Cyan),
         )
 
         Canvas(
@@ -651,6 +652,17 @@ private fun DesignSystemsStudioRender(masterPhase: Float) {
 
             val spec = when (activeIdx) {
                 0 -> StyleVisualSpec(
+                    tint = RedCrimsonColors.CardDark,
+                    alpha = 0.94f,
+                    rim = Brush.linearGradient(
+                        listOf(Color.White.copy(alpha = 0.24f), RedCrimsonColors.Crimson.copy(alpha = 0.78f), Color.White.copy(alpha = 0.22f)),
+                        start = Offset(sweepX * 0.25f, 0f),
+                        end = Offset(w, h),
+                    ),
+                    primary = RedCrimsonColors.Crimson,
+                    secondary = RedCrimsonColors.HotRose,
+                )
+                1 -> StyleVisualSpec(
                     tint = Color(0xFF231A3E),
                     alpha = 0.90f,
                     rim = Brush.linearGradient(
@@ -661,7 +673,7 @@ private fun DesignSystemsStudioRender(masterPhase: Float) {
                     primary = AuroraColors.Orchid,
                     secondary = AuroraColors.Cyan,
                 )
-                1 -> StyleVisualSpec(
+                2 -> StyleVisualSpec(
                     tint = Color.White,
                     alpha = 0.16f,
                     rim = Brush.linearGradient(
@@ -830,7 +842,7 @@ private fun DesignSystemsStudioRender(masterPhase: Float) {
                 }
 
                 // Liquid Glass diagonal specular reflection sweep
-                if (activeIdx == 1) {
+                if (activeIdx == 2) {
                     val bandX = rect.left + (rect.width + rect.height) * localT - rect.height * 0.5f
                     drawLine(
                         brush = Brush.linearGradient(

@@ -11,6 +11,9 @@ import com.rafyvitto.phoneplus.ui.theme.AccentColorOption
 import com.rafyvitto.phoneplus.ui.theme.ColorStyleOption
 import com.rafyvitto.phoneplus.ui.theme.DarkThemeOption
 import com.rafyvitto.phoneplus.ui.theme.DesignSystem
+import com.rafyvitto.phoneplus.ui.theme.RedCrimsonAccentPreset
+import com.rafyvitto.phoneplus.ui.theme.RedCrimsonMath
+import com.rafyvitto.phoneplus.ui.theme.RedCrimsonSurfaceMode
 import com.rafyvitto.phoneplus.ui.theme.ThemeOptions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -86,6 +89,9 @@ class SettingsRepository(private val context: Context) {
         val hueBackground = booleanPreferencesKey("hue_background")
         val auroraRimGlow = floatPreferencesKey("aurora_rim_glow")
         val scallopedBadges = booleanPreferencesKey("scalloped_badges")
+        val crimsonAccent = stringPreferencesKey("crimson_accent")
+        val crimsonSurfaceMode = stringPreferencesKey("crimson_surface_mode")
+        val crimsonPulseGlow = floatPreferencesKey("crimson_pulse_glow")
         val sortByLastName = booleanPreferencesKey("sort_last_name")
         val dialpadTones = booleanPreferencesKey("dialpad_tones")
         val dialpadHaptics = booleanPreferencesKey("dialpad_haptics")
@@ -126,6 +132,11 @@ class SettingsRepository(private val context: Context) {
                 this[Keys.auroraRimGlow] ?: com.rafyvitto.phoneplus.ui.theme.AuroraMath.DEFAULT_RIM_GLOW,
             ),
             scallopedBadges = this[Keys.scallopedBadges] ?: true,
+            crimsonAccent = RedCrimsonAccentPreset.fromKey(this[Keys.crimsonAccent]),
+            crimsonSurfaceMode = RedCrimsonSurfaceMode.fromKey(this[Keys.crimsonSurfaceMode]),
+            crimsonPulseGlow = RedCrimsonMath.clampPulseGlow(
+                this[Keys.crimsonPulseGlow] ?: RedCrimsonMath.DEFAULT_PULSE_GLOW,
+            ),
         ),
         sortByLastName = this[Keys.sortByLastName] ?: false,
         dialpadTones = this[Keys.dialpadTones] ?: true,
@@ -161,6 +172,11 @@ class SettingsRepository(private val context: Context) {
         it[Keys.auroraRimGlow] = com.rafyvitto.phoneplus.ui.theme.AuroraMath.clampRimGlow(value)
     }
     suspend fun setScallopedBadges(value: Boolean) = context.settingsStore.edit { it[Keys.scallopedBadges] = value }
+    suspend fun setCrimsonAccent(preset: RedCrimsonAccentPreset) = context.settingsStore.edit { it[Keys.crimsonAccent] = preset.key }
+    suspend fun setCrimsonSurfaceMode(mode: RedCrimsonSurfaceMode) = context.settingsStore.edit { it[Keys.crimsonSurfaceMode] = mode.key }
+    suspend fun setCrimsonPulseGlow(value: Float) = context.settingsStore.edit {
+        it[Keys.crimsonPulseGlow] = RedCrimsonMath.clampPulseGlow(value)
+    }
     suspend fun setSortByLastName(value: Boolean) = context.settingsStore.edit { it[Keys.sortByLastName] = value }
     suspend fun setDialpadTones(value: Boolean) = context.settingsStore.edit { it[Keys.dialpadTones] = value }
     suspend fun setDialpadHaptics(value: Boolean) = context.settingsStore.edit { it[Keys.dialpadHaptics] = value }
